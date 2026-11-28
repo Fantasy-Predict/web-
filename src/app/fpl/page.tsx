@@ -112,9 +112,10 @@ export default function FplDashboardPage() {
         <Card>
           <CardContent className="p-5">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">GW Points</p>
-            <p className="mt-2 text-3xl font-bold tabular-nums">{team.liveGwPoints || team.gwPoints || 0}</p>
+            {/* Like the official FPL page: headline = raw points, transfer cost listed beside it */}
+            <p className="mt-2 text-3xl font-bold tabular-nums">{team.liveGwGrossPoints || team.liveGwPoints || team.gwPoints || 0}</p>
             {(team.gwHits ?? 0) > 0 && (
-              <p className="mt-1 text-xs font-medium text-destructive">Hits: −{team.gwHits}</p>
+              <p className="mt-1 text-xs font-medium text-destructive">Transfers: −{team.gwHits} pts</p>
             )}
             {gw && (
               <p className="mt-1 text-xs text-muted-foreground">

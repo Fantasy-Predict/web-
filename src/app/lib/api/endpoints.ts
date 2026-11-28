@@ -1184,6 +1184,8 @@ export type FplTeam = {
   totalPoints: number;
   gwPoints: number;
   liveGwPoints?: number;
+  /** Raw starter total before transfer hits (official FPL headline). */
+  liveGwGrossPoints?: number;
   gwHits?: number;
   overallRank: number | null;
   liveOverallRank?: number | null;
