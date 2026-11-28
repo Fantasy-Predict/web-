@@ -74,6 +74,7 @@ export default function FplSettingsPage() {
   const [deleting, setDeleting] = useState(false);
   const [showHow, setShowHow] = useState(false);
   const [showManual, setShowManual] = useState(false);
+  const [confirmUnlink, setConfirmUnlink] = useState(false);
   const [showConsole, setShowConsole] = useState(false);
   const [consoleCopied, setConsoleCopied] = useState(false);
   const [testState, setTestState] = useState<TokenTest>({ kind: "idle" });
@@ -294,15 +295,48 @@ export default function FplSettingsPage() {
                 />
               )}
 
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={handleUnlink}
-                disabled={submitting}
-              >
-                <Link2Off className="mr-2 h-4 w-4" />
-                {submitting ? "Unlinking…" : "Unlink Official FPL Account"}
-              </Button>
+              {confirmUnlink ? (
+                <div className="space-y-3">
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>
+                      Syncing with the official FPL site will stop. Your captain, lineup and transfers will no longer
+                      flow between the two sites until you link again{isMobile ? " — and linking again is much easier on a computer" : ""}.
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="destructive"
+                      className="flex-1"
+                      disabled={submitting}
+                      onClick={async () => {
+                        await handleUnlink();
+                        setConfirmUnlink(false);
+                      }}
+                    >
+                      {submitting ? "Unlinking…" : "Yes, unlink"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      disabled={submitting}
+                      onClick={() => setConfirmUnlink(false)}
+                    >
+                      Keep linked
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => setConfirmUnlink(true)}
+                  disabled={submitting}
+                >
+                  <Link2Off className="mr-2 h-4 w-4" />
+                  Unlink Official FPL Account
+                </Button>
+              )}
             </div>
           ) : (
             <form className="grid gap-4" onSubmit={handleLink}>
