@@ -143,7 +143,7 @@ export function FplShell({
     <>
       {/* Mobile sheet sidebar */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="left" className="w-64 p-0">
+        <SheetContent side="left" className="flex w-64 flex-col gap-0 p-0">
           <SheetTitle className="sr-only">FPL Navigation</SheetTitle>
           <div className="flex items-center gap-3 px-5 py-5">
             <Link href="/" aria-label="Fantasy Predict home" onClick={() => setSheetOpen(false)}>
@@ -153,7 +153,7 @@ export function FplShell({
               XI
             </span>
           </div>
-          <nav className="flex-1 space-y-1 px-3">
+          <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 pb-2">
             {FPL_NAV.map((item) => {
               const isActive = pathname === item.to;
               return (
@@ -204,7 +204,7 @@ export function FplShell({
               XI
             </span>
           </div>
-          <nav className="flex-1 space-y-1 px-3">
+          <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 pb-2">
             {FPL_NAV.map((item) => {
               const isActive = pathname === item.to;
               return (
