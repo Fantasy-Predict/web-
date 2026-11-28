@@ -747,9 +747,14 @@ export default function FplPicksPage() {
                     {fixtureLabels.get(pick.player.clubShort) ?? pick.player.clubShort}
                   </p>
                 </div>
-                <p className="text-[11px] font-semibold text-gold">
-                  {pick.player.currentGwPoints} pts
-                </p>
+                {/* Points only make sense for a locked/running GW. On the editable
+                    (next) GW the figure would be LAST week's points — the official
+                    Pick Team page shows none, so neither do we. */}
+                {isDeadlinePassed && (
+                  <p className="text-[11px] font-semibold text-gold">
+                    {pick.player.currentGwPoints} pts
+                  </p>
+                )}
               </button>
             );
           })}
