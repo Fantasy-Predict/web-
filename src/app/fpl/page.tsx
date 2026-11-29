@@ -211,10 +211,9 @@ export default function FplDashboardPage() {
       {/* Chips status */}
       <div className="mt-6">
         <h2 className="mb-3 text-sm font-semibold text-muted-foreground uppercase tracking-wide">Chips</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            { label: "Wildcard 1", key: "wildcard1" as const },
-            { label: "Wildcard 2", key: "wildcard2" as const },
+            { label: "Wildcard", key: "wildcard1" as const },
             { label: "Triple Captain", key: "tripleCaptain" as const },
             { label: "Bench Boost", key: "benchBoost" as const },
             { label: "Free Hit", key: "freeHit" as const },

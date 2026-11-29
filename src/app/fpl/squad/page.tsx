@@ -329,8 +329,7 @@ export default function FplSquadPage() {
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Chips</h2>
         <div className="flex flex-wrap gap-2">
           {([
-            { key: "wildcard1" as const, label: "Wildcard 1" },
-            { key: "wildcard2" as const, label: "Wildcard 2" },
+            { key: "wildcard1" as const, label: "Wildcard" },
             { key: "tripleCaptain" as const, label: "Triple Captain" },
             { key: "benchBoost" as const, label: "Bench Boost" },
             { key: "freeHit" as const, label: "Free Hit" },
