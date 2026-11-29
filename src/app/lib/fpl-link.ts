@@ -38,7 +38,80 @@ export async function createPkcePair(): Promise<PkcePair> {
   };
 }
 
-const postToExtension = (message: Record<string, unknown>) =>
+// ───────────────────────── Bookmark ("Finish FPL link") flow ─────────────────────────
+// For people without the extension. The page opens FPL's own sign-in; after signing
+// in, the user clicks a bookmark on the FPL tab that carries the one-time code back
+// here in the address fragment (never sent to any server). The PKCE verifier stays
+// in this browser, so the code alone is useless to anyone else.
+
+const FPL_AUTHORIZE = "https://account.premierleague.com/as/authorize";
+const FPL_CLIENT_ID = "bfcbaf69-aade-4c1b-8f00-c1cb8a193030"; // FPL's public client id
+const FPL_REDIRECT = "https://fantasy.premierleague.com/";
+const FPL_SCOPE = "openid profile email offline_access p1:update:user consent interest";
+const PENDING_KEY = "fp_pending_fpl_link";
+const PENDING_MAX_AGE_MS = 15 * 60 * 1000;
+
+export const buildFplAuthorizeUrl = (pkce: PkcePair): string => {
+  const params = new URLSearchParams({
+    response_type: "code",
+    client_id: FPL_CLIENT_ID,
+    redirect_uri: FPL_REDIRECT,
+    scope: FPL_SCOPE,
+    code_challenge: pkce.challenge,
+    code_challenge_method: "S256",
+    state: pkce.state,
+  });
+  return `${FPL_AUTHORIZE}?${params.toString()}`;
+};
+
+export const savePendingLink = (pkce: PkcePair) => {
+  try {
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ verifier: pkce.verifier, state: pkce.state, at: Date.now() }));
+  } catch {
+    /* storage blocked — the link will report it could not continue */
+  }
+};
+
+export const loadPendingLink = (): { verifier: string; state: string } | null => {
+  try {
+    const raw = localStorage.getItem(PENDING_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.verifier || !parsed?.state || Date.now() - Number(parsed.at) > PENDING_MAX_AGE_MS) return null;
+    return { verifier: parsed.verifier, state: parsed.state };
+  } catch {
+    return null;
+  }
+};
+
+export const clearPendingLink = () => {
+  try {
+    localStorage.removeItem(PENDING_KEY);
+  } catch {
+    /* ignore */
+  }
+};
+
+/** Reads `#fpl_code=…&fpl_state=…` (placed there by the bookmark). */
+export const parseFinishFragment = (hash: string): { code: string; state: string } | null => {
+  const params = new URLSearchParams(hash.replace(/^#/, ""));
+  const code = params.get("fpl_code");
+  const state = params.get("fpl_state");
+  return code && state ? { code, state } : null;
+};
+
+/**
+ * The bookmark itself (single line; applied with setAttribute because React blocks
+ * javascript: hrefs). Runs on the FPL tab: reads the sign-in code from the page's
+ * ORIGINAL address (FPL hides it from the address bar right after loading) and
+ * sends the user back to Fantasy Predict with it.
+ */
+export const finishBookmarklet = (origin: string): string =>
+  `javascript:(function(){try{if(location.hostname!=='fantasy.premierleague.com'){alert('Use this bookmark on the FPL tab that opened after you clicked Sign in to FPL on Fantasy Predict.');return;}var u=new URL(performance.getEntriesByType('navigation')[0].name);var c=u.searchParams.get('code'),s=u.searchParams.get('state');if(!c||!s){alert('No sign-in found on this page. Go back to Fantasy Predict, click Sign in to FPL, and use this bookmark straight after FPL loads (do not refresh the FPL tab).');return;}window.location.href=${JSON.stringify(
+    origin + "/fpl/settings",
+  )}+'#fpl_code='+encodeURIComponent(c)+'&fpl_state='+encodeURIComponent(s);}catch(e){alert('Could not read the sign-in: '+e.message);}})();`;
+
+const postToExtension =(message: Record<string, unknown>) =>
   window.postMessage({ source: "fp-page", ...message }, window.location.origin);
 
 type ExtensionEvent =

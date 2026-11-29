@@ -437,6 +437,18 @@ export default function PrivacyClient() {
                   reads the address of the Fantasy Premier League tab it opened.
                 </p>
                 <p>
+                  Without the extension you can link with a bookmark instead. The bookmark runs
+                  only when you click it, on the Fantasy Premier League tab you opened, reads the
+                  same one-time sign-in code from that page&apos;s address, and sends you back to
+                  Fantasy Predict with it. It never sees your FPL password and it does nothing
+                  until you click it.
+                </p>
+                <p>
+                  If you have imported your team but not linked it, we read only what Fantasy
+                  Premier League shows publicly about your team (lineup, captain, chip and
+                  transfer cost after each deadline). That needs no sign-in and no token.
+                </p>
+                <p>
                   Fantasy Predict is not affiliated with or endorsed by the Premier League
                   or Fantasy Premier League.
                 </p>

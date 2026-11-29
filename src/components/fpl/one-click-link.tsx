@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { linkOfficialFplWithCode } from "@/app/lib/api/endpoints";
 import { createPkcePair, detectExtension, requestFplSignIn } from "@/app/lib/fpl-link";
 import { Button } from "@/components/ui/button";
+import { BookmarkLink } from "@/components/fpl/bookmark-link";
 
 // Where users install the extension from (Chrome Web Store listing). Empty
 // until the listing is published — then the card says it's coming and the
@@ -74,9 +75,9 @@ export function OneClickLink({ onLinked }: Props) {
       <div className="flex items-start gap-3">
         <PlugZap className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-primary">Link with one click</p>
+          <p className="text-sm font-semibold text-primary">Link your FPL account</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            A new tab opens on FPL&apos;s own sign-in page. Sign in as you normally do and you&apos;re done —{" "}
+            You sign in on FPL&apos;s own page, as you normally do —{" "}
             <strong className="text-foreground">we never see your FPL password</strong>.
           </p>
 
@@ -99,24 +100,15 @@ export function OneClickLink({ onLinked }: Props) {
           )}
 
           {extension === "missing" && (
-            <div className="mt-3 space-y-2">
-              {EXTENSION_URL ? (
-                <>
-                  <p className="text-xs text-muted-foreground">
-                    Install our small browser extension once (Chrome, Edge or Brave on a computer), then come back
-                    and refresh this page.
-                  </p>
-                  <Button type="button" asChild variant="outline">
-                    <a href={EXTENSION_URL} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="mr-2 h-4 w-4" />
-                      Get the extension
-                    </a>
-                  </Button>
-                </>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  The one-click extension is coming soon. For now, use one of the methods below.
-                </p>
+            <div className="space-y-2">
+              <BookmarkLink />
+              {EXTENSION_URL && (
+                <Button type="button" asChild size="sm" variant="ghost">
+                  <a href={EXTENSION_URL} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    Or get the browser extension
+                  </a>
+                </Button>
               )}
             </div>
           )}

@@ -689,6 +689,18 @@ export default function FplPicksPage() {
         </div>
       )}
 
+      {/* Imported but not linked: changes made here stay on this site */}
+      {team?.fplImportId && !team.fplSyncEnabled && (
+        <div className="mb-5 flex items-start gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          <span>
+            Your FPL account isn&apos;t linked, so changes you make here are <strong className="text-foreground">not sent to the official FPL site</strong>.
+            {team.officialSyncedAt && <> Last read from FPL: {new Date(team.officialSyncedAt).toLocaleString()}.</>}{" "}
+            <a href="/fpl/settings" className="font-medium text-primary underline underline-offset-2">Link it in Settings</a> (one time, on a computer).
+          </span>
+        </div>
+      )}
+
       {/* Chips */}
       {!isDeadlinePassed && (
         <div className="mb-5">

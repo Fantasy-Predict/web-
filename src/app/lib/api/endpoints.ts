@@ -1193,6 +1193,10 @@ export type FplTeam = {
   freeTransfers: number;
   players: number[];
   fplImportId?: number;
+  /** True when the official FPL account is linked (changes are sent to FPL). */
+  fplSyncEnabled?: boolean;
+  /** When we last read this team from the official site. */
+  officialSyncedAt?: string | null;
   chipUsed: {
     wildcard1: boolean;
     wildcard2: boolean;
@@ -1324,6 +1328,8 @@ export type FplSyncStatus = {
   lastSuccessAt: string | null;    // last successful sync
   lastError: string | null;        // description of the last failure, null if last attempt succeeded
   hasImportId: boolean;
+  /** Last time the login-free sync read this team from FPL (unlinked teams). */
+  publicSyncAt?: string | null;
 };
 
 export type FplLeagueMember = {
