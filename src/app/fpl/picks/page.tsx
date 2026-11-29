@@ -160,16 +160,51 @@ function applyFormation(picks: PickState[], newFormation: FormationKey): PickSta
   }));
 }
 
-function buildInitialPicks(playerDetails: FplPlayer[], existingPicks: FplPick | null): PickState[] {
+function buildInitialPicks(
+  playerDetails: FplPlayer[],
+  existingPicks: FplPick | null,
+  locked = false,
+): PickState[] {
   if (existingPicks && existingPicks.players.length === 15) {
-    const playerMap = new Map(playerDetails.map(p => [p.fplId, p]));
+    const squad = new Map<number, FplPlayer>(playerDetails.map(p => [p.fplId, p] as [number, FplPlayer]));
+    const lineupDetails = new Map<number, FplPlayer>(
+      (existingPicks.playerDetails ?? []).map(p => [p.fplId, p] as [number, FplPlayer]),
+    );
+
+    // A locked week shows the lineup exactly as it was, even with players who have
+    // since been transferred out.
+    if (locked) {
+      const all = new Map<number, FplPlayer>([...squad, ...lineupDetails]);
+      return existingPicks.players
+        .map(pick => ({
+          player: all.get(pick.fplId)!,
+          squadPosition: pick.squadPosition,
+          isCaptain: pick.isCaptain,
+          isViceCaptain: pick.isViceCaptain,
+        }))
+        .filter(p => p.player != null);
+    }
+
+    // Editable week: a saved lineup can still hold a player who has since been
+    // transferred out. Dropping him left 14 players and "Save Picks" was rejected
+    // ("exactly 15 players"). Instead the newcomer takes the slot of the player who
+    // left (same position); a captain/vice-captain who left must be chosen again.
+    const inLineup = new Set(existingPicks.players.map(p => p.fplId));
+    const newcomers = playerDetails.filter(p => !inLineup.has(p.fplId));
     return existingPicks.players
-      .map(pick => ({
-        player: playerMap.get(pick.fplId)!,
-        squadPosition: pick.squadPosition,
-        isCaptain: pick.isCaptain,
-        isViceCaptain: pick.isViceCaptain,
-      }))
+      .map(pick => {
+        let player = squad.get(pick.fplId);
+        let isCaptain = pick.isCaptain;
+        let isViceCaptain = pick.isViceCaptain;
+        if (!player) {
+          const leftPosition = lineupDetails.get(pick.fplId)?.position;
+          const at = newcomers.findIndex(n => leftPosition == null || n.position === leftPosition);
+          if (at >= 0) player = newcomers.splice(at, 1)[0];
+          isCaptain = false;
+          isViceCaptain = false;
+        }
+        return { player: player!, squadPosition: pick.squadPosition, isCaptain, isViceCaptain };
+      })
       .filter(p => p.player != null);
   }
 
@@ -235,13 +270,15 @@ function PitchCard({
   const shortName = pick.player.name.split(" ").pop() ?? pick.player.name;
 
   return (
-    <div className="relative">
+    // On phones the cards share the row evenly (up to 5 across) and shrink; from
+    // the `sm` breakpoint up they keep their original fixed size.
+    <div className="relative min-w-0 flex-1 sm:flex-none">
       <button
         type="button"
         onClick={() => !disabled && onPlayerClick(pick.player.fplId)}
         disabled={disabled}
         className={cn(
-          "flex flex-col items-center gap-1 rounded-xl p-1 text-center transition-all",
+          "flex w-full flex-col items-center gap-1 rounded-xl p-0.5 text-center transition-all sm:w-auto sm:p-1",
           isSelected && "ring-2 ring-gold shadow-lg shadow-gold/30",
           disabled && "cursor-default opacity-70",
         )}
@@ -251,13 +288,14 @@ function PitchCard({
           position={pick.player.position}
           clubShort={pick.player.clubShort}
           size="lg"
+          className="h-11 w-11 sm:h-20 sm:w-20"
         />
         {/* White info pill — name on top, next-GW opponent beneath */}
-        <div className="min-w-[80px] max-w-[112px] rounded-md bg-white px-2 py-1 shadow-md">
-          <p className="line-clamp-1 text-xs sm:text-sm font-bold leading-tight text-black">
+        <div className="w-full max-w-[112px] rounded-md bg-white px-0.5 py-0.5 shadow-md sm:w-auto sm:min-w-[80px] sm:px-2 sm:py-1">
+          <p className="truncate text-[11px] font-bold leading-tight text-black sm:text-sm">
             {shortName}
           </p>
-          <p className="text-[10px] sm:text-[11px] font-medium leading-tight text-gray-700">
+          <p className="truncate text-[9px] font-medium leading-tight text-gray-700 sm:text-[11px]">
             {fixtureLabel ?? pick.player.clubShort}
           </p>
         </div>
@@ -267,7 +305,7 @@ function PitchCard({
       {(pick.isCaptain || pick.isViceCaptain) && (
         <span
           className={cn(
-            "pointer-events-none absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold shadow",
+            "pointer-events-none absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold shadow sm:-top-1.5 sm:-right-1.5 sm:h-5 sm:w-5 sm:text-[10px]",
             pick.isCaptain ? "bg-yellow-400 text-black" : "bg-slate-400 text-black",
           )}
         >
@@ -284,7 +322,7 @@ function PitchCard({
             onCaptainToggle(pick.player.fplId);
           }}
           className={cn(
-            "absolute -bottom-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full border text-[9px] font-bold transition-all",
+            "absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border text-[8px] font-bold transition-all sm:-bottom-1.5 sm:-right-1.5 sm:h-5 sm:w-5 sm:text-[9px]",
             isPanelOpen
               ? "border-gold bg-gold text-navy"
               : "border-white/25 bg-black/50 text-white/80 hover:border-gold/50 hover:text-gold",
@@ -387,7 +425,8 @@ export default function FplPicksPage() {
       if (!active) return;
       setFixtures(fixturesData);
       if (existingPicks?.chip) setSelectedChip(existingPicks.chip);
-      const built = buildInitialPicks(teamData.playerDetails ?? [], existingPicks);
+      const weekLocked = activeGw.deadline ? new Date() > new Date(activeGw.deadline) : false;
+      const built = buildInitialPicks(teamData.playerDetails ?? [], existingPicks, weekLocked);
       setPicks(built);
       setFormation(detectFormation(built));
       setLoading(false);
@@ -583,7 +622,9 @@ export default function FplPicksPage() {
     const openPick = row.find(p => captainPanel === p.player.fplId);
     return (
       <div>
-        <div className="flex flex-wrap items-start justify-center gap-3 sm:gap-6">
+        {/* Never wrap on a phone: five midfielders stay on ONE row (3-5-2), like the
+            official page. Wrapping is only allowed from `sm` up. */}
+        <div className="flex flex-nowrap items-start justify-center gap-1 sm:flex-wrap sm:gap-6">
           {row.map((pick, i) => (
             <PitchCard
               key={pick.player.fplId}
@@ -713,7 +754,7 @@ export default function FplPicksPage() {
             (priority order)
           </span>
         </h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
           {bench.map((pick, i) => {
             const isSelected = selectedPlayer === pick.player.fplId;
             return (
@@ -723,7 +764,7 @@ export default function FplPicksPage() {
                 onClick={() => handlePlayerClick(pick.player.fplId)}
                 disabled={isDeadlinePassed}
                 className={cn(
-                  "flex flex-col items-center gap-1.5 rounded-xl border p-2 text-center transition-all",
+                  "flex min-w-0 flex-col items-center gap-1 rounded-xl border p-1 text-center transition-all sm:gap-1.5 sm:p-2",
                   isSelected
                     ? "border-gold bg-gold/10"
                     : "border-border bg-muted/40 hover:bg-accent",
@@ -738,12 +779,13 @@ export default function FplPicksPage() {
                   position={pick.player.position}
                   clubShort={pick.player.clubShort}
                   size="md"
+                  className="h-10 w-10 sm:h-16 sm:w-16"
                 />
-                <div className="min-w-[80px] max-w-[112px] rounded-md bg-white px-2 py-1 shadow-sm">
-                  <p className="line-clamp-1 text-xs sm:text-sm font-bold leading-tight text-black">
+                <div className="w-full max-w-[112px] rounded-md bg-white px-0.5 py-0.5 shadow-sm sm:w-auto sm:min-w-[80px] sm:px-2 sm:py-1">
+                  <p className="truncate text-[11px] font-bold leading-tight text-black sm:text-sm">
                     {pick.player.name.split(" ").slice(-1)[0]}
                   </p>
-                  <p className="text-[10px] sm:text-[11px] font-medium leading-tight text-gray-700">
+                  <p className="truncate text-[9px] font-medium leading-tight text-gray-700 sm:text-[11px]">
                     {fixtureLabels.get(pick.player.clubShort) ?? pick.player.clubShort}
                   </p>
                 </div>

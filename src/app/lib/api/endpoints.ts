@@ -1264,6 +1264,8 @@ export type FplPick = {
   chip: "wildcard" | "triple_captain" | "bench_boost" | "free_hit" | null;
   gwPoints: number | null;
   isConfirmed: boolean;
+  /** Details of the players in THIS lineup (may include players since transferred out). */
+  playerDetails?: FplPlayer[];
 };
 
 export type FplPrizeSlot = {

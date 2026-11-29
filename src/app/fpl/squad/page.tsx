@@ -61,13 +61,23 @@ function buildSquad(playerDetails: FplPlayer[], picks: FplPick | null): { starte
     return { starters, bench };
   }
 
-  const playerMap = new Map(playerDetails.map(p => [p.fplId, p]));
-  const enriched: EnrichedPlayer[] = picks.players.map(pick => ({
-    ...playerMap.get(pick.fplId)!,
-    squadPosition: pick.squadPosition,
-    isCaptain: pick.isCaptain,
-    isViceCaptain: pick.isViceCaptain,
-  }));
+  // The lineup may contain players who have since been transferred out (a locked
+  // gameweek's lineup after post-deadline transfers), so also use the details the
+  // server sends for THIS lineup. Anything still unknown is skipped, never a crash.
+  const playerMap = new Map<number, FplPlayer>([
+    ...playerDetails.map(p => [p.fplId, p] as [number, FplPlayer]),
+    ...(picks.playerDetails ?? []).map(p => [p.fplId, p] as [number, FplPlayer]),
+  ]);
+  const enriched: EnrichedPlayer[] = picks.players.flatMap(pick => {
+    const player = playerMap.get(pick.fplId);
+    if (!player) return [];
+    return [{
+      ...player,
+      squadPosition: pick.squadPosition,
+      isCaptain: pick.isCaptain,
+      isViceCaptain: pick.isViceCaptain,
+    }];
+  });
 
   return {
     starters: enriched.filter(p => p.squadPosition <= 11).sort((a, b) => a.squadPosition - b.squadPosition),
@@ -89,7 +99,9 @@ function PlayerCard({
     ? (player.news && player.news.length > 0 ? player.news : "Unavailable")
     : "";
   return (
-    <div className="flex flex-col items-center" title={statusTitle || undefined}>
+    // On phones the cards share the row evenly (up to 5 across) and shrink; from
+    // the `sm` breakpoint up they keep their original fixed size.
+    <div className="flex min-w-0 flex-1 flex-col items-center sm:flex-none" title={statusTitle || undefined}>
       {/* Jersey + captain overlay + injury/suspension dot */}
       <div className="relative">
         <Jersey
@@ -97,12 +109,13 @@ function PlayerCard({
           position={player.position}
           clubShort={player.clubShort}
           size={compact ? "md" : "lg"}
+          className={compact ? "h-10 w-10 sm:h-16 sm:w-16" : "h-11 w-11 sm:h-20 sm:w-20"}
         />
         {player.isCaptain && (
-          <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-yellow-400 text-[10px] font-bold text-black shadow-md">C</span>
+          <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-yellow-400 text-[9px] font-bold text-black shadow-md sm:h-5 sm:w-5 sm:text-[10px]">C</span>
         )}
         {player.isViceCaptain && (
-          <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-slate-300 text-[10px] font-bold text-black shadow-md">V</span>
+          <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-slate-300 text-[9px] font-bold text-black shadow-md sm:h-5 sm:w-5 sm:text-[10px]">V</span>
         )}
         {statusDotClass && (
           <span
@@ -115,11 +128,11 @@ function PlayerCard({
         )}
       </div>
       {/* White info pill — matches the FPL Pick Team look */}
-      <div className="mt-1.5 min-w-[76px] max-w-[112px] rounded-md bg-white px-2 py-1 text-center shadow-md">
-        <p className="line-clamp-1 text-xs sm:text-sm font-bold leading-tight text-black">
+      <div className="mt-1 w-full max-w-[112px] rounded-md bg-white px-0.5 py-0.5 text-center shadow-md sm:mt-1.5 sm:w-auto sm:min-w-[76px] sm:px-2 sm:py-1">
+        <p className="truncate text-[11px] font-bold leading-tight text-black sm:text-sm">
           {player.name.split(" ").pop()}
         </p>
-        <p className="text-[10px] sm:text-[11px] font-medium leading-tight text-gray-700">
+        <p className="truncate text-[9px] font-medium leading-tight text-gray-700 sm:text-[11px]">
           {fixtureLabel ?? player.clubShort}
         </p>
       </div>
@@ -139,7 +152,9 @@ function PitchRow({
 }) {
   if (players.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-start justify-center gap-3 sm:gap-6">
+    // Never wrap on a phone: five midfielders must stay on ONE row (3-5-2), like the
+    // official page. Wrapping is only allowed from `sm` up, where there is room.
+    <div className="flex flex-nowrap items-start justify-center gap-1 sm:flex-wrap sm:gap-6">
       {players.map(p => (
         <PlayerCard key={p.fplId} player={p} fixtureLabel={fixtureLabels.get(p.clubShort)} />
       ))}
@@ -290,11 +305,11 @@ export default function FplSquadPage() {
         </Pitch>
 
         {/* Bench — same jersey + white pill treatment, outside the pitch */}
-        <div className="mt-3 rounded-2xl border border-border bg-muted/30 p-4">
+        <div className="mt-3 rounded-2xl border border-border bg-muted/30 p-2 sm:p-4">
           <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Bench</p>
-          <div className="flex flex-wrap justify-center gap-4">
+          <div className="flex flex-nowrap justify-center gap-1 sm:flex-wrap sm:gap-4">
             {bench.map((p, i) => (
-              <div key={p.fplId} className="flex flex-col items-center gap-1">
+              <div key={p.fplId} className="flex min-w-0 flex-1 flex-col items-center gap-1 sm:flex-none">
                 <span className="text-[10px] font-semibold text-muted-foreground">#{i + 1}</span>
                 <PlayerCard player={p} compact fixtureLabel={fixtureLabels.get(p.clubShort)} />
               </div>
