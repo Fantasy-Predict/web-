@@ -141,8 +141,16 @@ export default function FplTransfersPage() {
     if (!playerOut || !playerIn) return;
     setConfirming(true);
     try {
-      await makeFplTransfer({ playerInId: playerIn.fplId, playerOutId: playerOut.fplId });
-      toast.success(`${playerIn.name} in · ${playerOut.name} out`);
+      const res = await makeFplTransfer({ playerInId: playerIn.fplId, playerOutId: playerOut.fplId });
+      const official = res?.official;
+      if (official && !official.skipped && !official.pushed) {
+        toast.warning(
+          `${playerIn.name} in · ${playerOut.name} out — saved here, but NOT sent to the official FPL site. ${official.message ?? ""} Check your squad on FPL before the deadline.`,
+          { duration: 12000 },
+        );
+      } else {
+        toast.success(`${playerIn.name} in · ${playerOut.name} out`);
+      }
       // Reload team to get updated budget/squad
       const updated = await getFplTeam();
       setTeam(updated);

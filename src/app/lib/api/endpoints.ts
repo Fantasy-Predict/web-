@@ -1480,13 +1480,21 @@ export async function getFplPicks(gwId: number): Promise<FplPick | null> {
   }
 }
 
-export async function saveFplPicks(payload: { gwId: number; players: FplPickPlayer[]; chip?: string | null }): Promise<{ success: boolean }> {
+/** What happened when we tried to send a change to the official FPL site. */
+export type OfficialPushResult = {
+  pushed: boolean;
+  /** true = the account isn't linked, so there was nothing to send (no warning needed) */
+  skipped?: boolean;
+  message?: string;
+};
+
+export async function saveFplPicks(payload: { gwId: number; players: FplPickPlayer[]; chip?: string | null }): Promise<{ success: boolean; official?: OfficialPushResult }> {
   return apiFetch("/v1/fpl/picks", { method: "POST", body: payload });
 }
 
 // --- FPL Transfers ---
 
-export async function makeFplTransfer(payload: { playerInId: number; playerOutId: number }): Promise<{ success: boolean; cost: number }> {
+export async function makeFplTransfer(payload: { playerInId: number; playerOutId: number }): Promise<{ success: boolean; cost: number; official?: OfficialPushResult }> {
   return apiFetch("/v1/fpl/transfers", { method: "POST", body: payload });
 }
 

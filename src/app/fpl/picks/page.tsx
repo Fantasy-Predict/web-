@@ -538,6 +538,16 @@ export default function FplPicksPage() {
     const error = validateFormation(picks);
     if (error) { toast.error(error); return; }
 
+    // A chip is sent to the OFFICIAL FPL team as well when the account is linked.
+    // Ask first, so nobody plays one by tapping it by accident.
+    if (selectedChip) {
+      const chipLabel = CHIPS.find(c => c.key === selectedChip)?.label ?? selectedChip;
+      const ok = window.confirm(
+        `You are about to play the ${chipLabel} chip.\n\nIf your official FPL account is linked, it is sent to your official team too. You can cancel a chip on the official FPL site before the deadline.\n\nPlay it?`,
+      );
+      if (!ok) return;
+    }
+
     setSaving(true);
     try {
       const payload: FplPickPlayer[] = picks.map(p => ({
@@ -554,8 +564,18 @@ export default function FplPicksPage() {
               : 1
             : 0,
       }));
-      await saveFplPicks({ gwId: gw.fplId, players: payload, chip: selectedChip });
-      toast.success("Picks saved!");
+      const res = await saveFplPicks({ gwId: gw.fplId, players: payload, chip: selectedChip });
+      const official = res?.official;
+      if (official && !official.skipped && !official.pushed) {
+        toast.warning(
+          `Saved here, but NOT sent to the official FPL site. ${official.message ?? ""} Check your team on FPL before the deadline.`,
+          { duration: 12000 },
+        );
+      } else if (official?.pushed) {
+        toast.success("Picks saved and sent to your official FPL team!");
+      } else {
+        toast.success("Picks saved!");
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save picks");
     } finally {
