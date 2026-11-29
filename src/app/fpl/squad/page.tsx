@@ -50,6 +50,8 @@ type EnrichedPlayer = FplPlayer & {
   squadPosition: number;
   isCaptain: boolean;
   isViceCaptain: boolean;
+  /** Captain ×2 (×3 with Triple Captain); the pitch shows points already multiplied, like FPL. */
+  multiplier?: number;
 };
 
 function buildSquad(playerDetails: FplPlayer[], picks: FplPick | null): { starters: EnrichedPlayer[]; bench: EnrichedPlayer[] } {
@@ -76,6 +78,7 @@ function buildSquad(playerDetails: FplPlayer[], picks: FplPick | null): { starte
       squadPosition: pick.squadPosition,
       isCaptain: pick.isCaptain,
       isViceCaptain: pick.isViceCaptain,
+      multiplier: pick.multiplier,
     }];
   });
 
@@ -137,7 +140,7 @@ function PlayerCard({
         </p>
       </div>
       <p className="mt-1 text-[11px] sm:text-xs font-bold text-white drop-shadow">
-        {player.currentGwPoints} pts
+        {player.currentGwPoints * (player.squadPosition <= 11 && (player.multiplier ?? 1) > 1 ? player.multiplier! : 1)} pts
       </p>
     </div>
   );

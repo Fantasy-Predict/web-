@@ -1197,6 +1197,9 @@ export type FplTeam = {
   fplSyncEnabled?: boolean;
   /** When we last read this team from the official site. */
   officialSyncedAt?: string | null;
+  /** Official FPL overall rank / points (reference only). */
+  fplOfficialRank?: number | null;
+  fplOfficialPoints?: number | null;
   chipUsed: {
     wildcard1: boolean;
     wildcard2: boolean;
