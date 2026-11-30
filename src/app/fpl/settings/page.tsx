@@ -202,7 +202,8 @@ export default function FplSettingsPage() {
               <div className="flex gap-2.5 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <span>
-                  <strong className="text-foreground">Link your FPL account</strong> to go two ways: the lineup, captain, transfers and chips you set here are also
+                  <strong className="text-foreground">Link your FPL account</strong>{" "}
+                  to go two ways: the lineup, captain, transfers and chips you set here are also
                   sent to the official site, and transfers you make there show here before the deadline. You sign in on FPL&apos;s own page; we never see your password.
                 </span>
               </div>

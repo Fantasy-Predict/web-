@@ -22,8 +22,12 @@ export function useFinishLink(onLinked: () => void | Promise<void>) {
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
 
     const pending = loadPendingLink();
-    if (!pending || pending.state !== found.state) {
-      toast.error("That sign-in doesn't match a link started in this browser (or it took too long). Click “Sign in to FPL” and try again.");
+    if (!pending) {
+      toast.error("No FPL sign-in was started in this browser window, or it took longer than 15 minutes. Click “Sign in to FPL” and try again in this same window.");
+      return;
+    }
+    if (pending.state !== found.state) {
+      toast.error("The FPL page you clicked the bookmark on belongs to a different sign-in (you may have clicked “Sign in to FPL” more than once). Click it once, sign in, and use the bookmark straight after.");
       return;
     }
 

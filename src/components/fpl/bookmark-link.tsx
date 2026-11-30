@@ -82,16 +82,27 @@ export function IphoneLink() {
           delete its address, paste the code you copied → <em>Done</em>.
         </li>
         <li>
-          <strong className="text-foreground">Step 3.</strong> Come back to this page and sign in on FPL&apos;s own page:
+          <strong className="text-foreground">Step 3.</strong> Sign in to FPL the normal way. Open the FPL site, sign in, and wait until you see your team. Skip this if you&apos;re already signed in.
           <div className="mt-2">
-            <Button type="button" size="sm" variant="outline" onClick={startSignIn}>
-              <ExternalLink className="mr-2 h-3.5 w-3.5" />
-              {opened ? "Open FPL sign-in again" : "Sign in to FPL"}
+            <Button type="button" size="sm" variant="outline" asChild>
+              <a href="https://fantasy.premierleague.com/" target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="mr-2 h-3.5 w-3.5" />
+                Open FPL and sign in
+              </a>
             </Button>
           </div>
         </li>
         <li>
-          <strong className="text-foreground">Step 4.</strong> When FPL shows your team, tap the Bookmarks icon and tap{" "}
+          <strong className="text-foreground">Step 4.</strong> Come back to this page and tap the button below. FPL opens and should bounce straight back, with no password screen:
+          <div className="mt-2">
+            <Button type="button" size="sm" variant="outline" onClick={startSignIn}>
+              <ExternalLink className="mr-2 h-3.5 w-3.5" />
+              {opened ? "Try the link again" : "Link my FPL account"}
+            </Button>
+          </div>
+        </li>
+        <li>
+          <strong className="text-foreground">Step 5.</strong> On that FPL page, tap the Bookmarks icon and tap{" "}
           <em>Finish FPL link</em>. You land back here, linked. Don&apos;t refresh the FPL page first.
         </li>
       </ol>
@@ -168,17 +179,31 @@ export function BookmarkLink() {
       </li>
       <li>
         <p>
-          <strong className="text-foreground">Step 2.</strong> Sign in on FPL&apos;s own page:
+          <strong className="text-foreground">Step 2.</strong>{" "}
+          Sign in to FPL the normal way. Open the FPL site, sign in, and wait until you see your team. Skip this if you&apos;re already signed in.
         </p>
-        <Button type="button" size="sm" variant="outline" className="mt-2 ml-5" onClick={startSignIn}>
-          <ExternalLink className="mr-2 h-3.5 w-3.5" />
-          {opened ? "Open FPL sign-in again" : "Sign in to FPL"}
+        <Button type="button" size="sm" variant="outline" className="mt-2 ml-5" asChild>
+          <a href="https://fantasy.premierleague.com/" target="_blank" rel="noopener noreferrer">
+            <ExternalLink className="mr-2 h-3.5 w-3.5" />
+            Open FPL and sign in
+          </a>
         </Button>
       </li>
       <li>
         <p>
-          <strong className="text-foreground">Step 3.</strong> When FPL shows your team, click the{" "}
-          <em>Finish FPL link</em> bookmark right away. You land back here, linked. Don&apos;t refresh the FPL tab first.
+          <strong className="text-foreground">Step 3.</strong>{" "}
+          Come back to this page and click the button below. FPL opens in a new tab and should bounce straight back, with no password screen:
+        </p>
+        <Button type="button" size="sm" variant="outline" className="mt-2 ml-5" onClick={startSignIn}>
+          <ExternalLink className="mr-2 h-3.5 w-3.5" />
+          {opened ? "Try the link again" : "Link my FPL account"}
+        </Button>
+      </li>
+      <li>
+        <p>
+          <strong className="text-foreground">Step 4.</strong> On that new FPL tab, click the{" "}
+          <em>Finish FPL link</em>{" "}
+          bookmark right away. You land back here, linked. Don&apos;t refresh the FPL tab first. If it says it can&apos;t match the sign-in, go back to Step 3 and click the button once.
         </p>
       </li>
     </ol>
