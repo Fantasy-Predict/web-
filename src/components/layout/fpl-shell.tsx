@@ -31,6 +31,7 @@ import { Sheet, SheetContent, SheetTitle } from "../../components/ui/sheet";
 import { getProfile } from "../../app/lib/api/endpoints";
 import { clearSession } from "../../app/lib/api/session";
 import { useNotifications } from "../../app/lib/notifications";
+import { LinkBanner } from "../fpl/link-banner";
 import { cn } from "../../app/lib/utils";
 
 function formatNotifTime(ts: number): string {
@@ -327,6 +328,7 @@ export function FplShell({
 
           <main className="animate-rise px-5 pt-8 pb-24 lg:px-8 lg:pb-14">
             <div className="mx-auto max-w-7xl">
+              <LinkBanner />
               {actions && (
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                   <div />
