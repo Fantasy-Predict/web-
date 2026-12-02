@@ -45,6 +45,17 @@ function isPlayed(m: Match): boolean {
   return m.status === "finished" || m.status === "live";
 }
 
+// One quick retry, so a single failed request (a server restarting, a momentary hiccup)
+// doesn't leave a pool's progress bar at 0%.
+async function retryOnce<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch {
+    await new Promise((r) => setTimeout(r, 700));
+    return fn();
+  }
+}
+
 export async function applySeasonProgress(pools: Pool[]): Promise<Pool[]> {
   const byCompetition = new Map<string, Pool[]>();
   for (const pool of pools) {
@@ -58,8 +69,8 @@ export async function applySeasonProgress(pools: Pool[]): Promise<Pool[]> {
       const played: Match[] = [];
       try {
         const [matches, scores] = await Promise.all([
-          getMatches(competitionId).catch(() => [] as Match[]),
-          getMatchScores(competitionId).catch(() => [] as Match[]),
+          retryOnce(() => getMatches(competitionId)).catch(() => [] as Match[]),
+          retryOnce(() => getMatchScores(competitionId)).catch(() => [] as Match[]),
         ]);
 
         const scoreById = new Map(scores.map((s) => [s.id, s] as const));

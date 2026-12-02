@@ -648,6 +648,7 @@ export async function verifyPayment(payload: { reference?: string; transactionId
 }
 
 type TransactionDoc = {
+  meta?: { action?: string };
   _id?: string;
   id?: string;
   type?: string;
@@ -671,6 +672,7 @@ export async function getTransactions(): Promise<Transaction[]> {
         : tx.type === "credit" || tx.type === "Deposit"
           ? "Deposit"
           : tx.type ?? "Deposit",
+    label: tx.meta?.action === "Pool Entry" ? "Pool entry" : tx.meta?.action === "Pool Refund" ? "Pool refund" : undefined,
     amount: tx.amount ?? 0,
     status:
       tx.status === "success" || tx.status === "completed" || tx.status === "successful"
@@ -740,6 +742,7 @@ export type PoolDoc = {
   maxMembers?: number;
   createdBy?: string | { _id?: string; firstName?: string; lastName?: string; username?: string };
   isCreator?: boolean;
+  memberStatus?: "pending" | "approved";
   isActive?: boolean;
   code?: string;
   prizeDistribution?: { position: number; percentage: number }[];
@@ -792,6 +795,7 @@ export function normalizePool(pool: PoolDoc | Pool, opts?: { mine?: boolean }): 
     platformFeePercentage: isPaid ? 10 : 0,
     createdBy: creatorId,
     isCreator: p.isCreator,
+    memberStatus: p.memberStatus,
     inviteCode: p.config?.code,
     prizeDistribution: (p as PoolDoc).prizeDistribution,
     settled: (p as PoolDoc).settled,

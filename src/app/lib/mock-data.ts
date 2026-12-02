@@ -36,6 +36,8 @@ export type Pool = {
   platformFeePercentage: number;
   createdBy?: string;
   isCreator?: boolean;
+  /** "pending" = paid private pool, waiting for the creator to approve this player. */
+  memberStatus?: "pending" | "approved";
   inviteCode?: string;
   prizeDistribution?: { position: number; percentage: number }[];
   settled?: boolean;
@@ -53,6 +55,8 @@ export type LeaderboardRow = {
 export type Transaction = {
   id: string;
   type: string;
+  /** Friendlier name for the row (e.g. "Pool entry"); falls back to type. */
+  label?: string;
   amount: number;
   status: string;
   date: string;

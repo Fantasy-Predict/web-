@@ -119,9 +119,19 @@ export default function PoolsPage() {
     setJoiningId(pool.id);
     try {
       await joinPool(code ? { poolId: pool.id, code } : { poolId: pool.id });
-      toast.success(`Joined ${pool.name}`);
+      // A paid private pool waits for the creator to approve the player.
+      const awaitingApproval = pool.privacy === "private" && pool.type === "monetized";
+      toast.success(
+        awaitingApproval
+          ? `Request sent to ${pool.name}. Waiting for the creator to approve you. Your entry fee is refunded if they decline.`
+          : `Joined ${pool.name}`,
+      );
       setDiscoverPools((prev) => prev.filter((p) => p.id !== pool.id));
-      setMyPools((prev) => [pool, ...prev]);
+      setMyPools((prev) => [
+        { ...pool, memberStatus: awaitingApproval ? "pending" : "approved" },
+        ...prev,
+      ]);
+      void loadMyPools(); // pick up the server's own view (status, counts)
       return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to join this pool");

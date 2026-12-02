@@ -116,7 +116,7 @@ export default function WalletPage() {
                   key={tx.id}
                   className="grid grid-cols-[minmax(0,1fr)_6rem_6rem] items-center gap-3 border-b border-border px-5 py-3.5 text-sm last:border-0 sm:grid-cols-[minmax(0,1fr)_8rem_7rem_7rem]"
                 >
-                  <span className="truncate font-medium">{tx.type}</span>
+                  <span className="truncate font-medium">{tx.label ?? tx.type}</span>
                   <span className="hidden text-muted-foreground sm:block">{tx.date}</span>
                   <span className="num text-right font-semibold">{formatNaira(tx.amount)}</span>
                   <span className="flex justify-end">

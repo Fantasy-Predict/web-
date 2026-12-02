@@ -196,7 +196,12 @@ export function PoolCard({ pool, onJoin }: { pool: Pool; onJoin?: () => void }) 
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!onJoin && (
-            pool.isCreator
+            pool.memberStatus === "pending" && !pool.isCreator
+              ? (
+                <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
+                  Awaiting approval
+                </Badge>
+              ) : pool.isCreator
               ? (
                 <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
                   Captain
@@ -258,7 +263,13 @@ export function PoolCard({ pool, onJoin }: { pool: Pool; onJoin?: () => void }) 
 
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <p className="truncate text-xs text-muted-foreground">
-          {isFull ? "Pool is full" : onJoin ? "Available to join" : "Your pool"}
+          {pool.memberStatus === "pending" && !onJoin && !pool.isCreator
+            ? "Waiting for the creator to approve you"
+            : isFull
+              ? "Pool is full"
+              : onJoin
+                ? "Available to join"
+                : "Your pool"}
         </p>
         {onJoin ? (
           <Button size="sm" onClick={onJoin} disabled={isFull}>

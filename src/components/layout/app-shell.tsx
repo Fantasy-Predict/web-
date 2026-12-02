@@ -482,7 +482,7 @@ export function AppShell({
                 {walletTxns.map((tx) => (
                   <li key={tx.id} className="flex items-center justify-between px-5 py-3">
                     <div>
-                      <p className="text-sm font-medium">{tx.type}</p>
+                      <p className="text-sm font-medium">{tx.label ?? tx.type}</p>
                       <p className="text-xs text-muted-foreground">{tx.date}</p>
                     </div>
                     <div className="text-right">
