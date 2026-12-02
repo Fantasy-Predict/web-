@@ -8,6 +8,14 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "../../../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../../components/ui/dialog";
 import { EmptyState, PoolCard } from "../../../components/app/card";
 import { getMyPools, getPools, joinPool } from "../../lib/api/endpoints";
 import { applySeasonProgress } from "../../lib/season-progress";
@@ -23,6 +31,8 @@ export default function PoolsPage() {
   const [discoverQuery, setDiscoverQuery] = useState(initialQuery);
   const [discoverLoading, setDiscoverLoading] = useState(false);
   const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [codePool, setCodePool] = useState<Pool | null>(null);
+  const [inviteCode, setInviteCode] = useState("");
   const [activeTab, setActiveTab] = useState(initialQuery ? "discover" : "mine");
   const debounceTimer = useRef<ReturnType<typeof setTimeout>>(null);
 
@@ -105,34 +115,40 @@ export default function PoolsPage() {
     debounceTimer.current = setTimeout(() => doSearch(value), 300);
   }
 
-  async function handleJoin(pool: Pool) {
-    if (pool.privacy === "private") {
-      const code = window.prompt("This is a private pool. Enter the invite code:");
-      if (!code) return;
-      setJoiningId(pool.id);
-      try {
-        await joinPool({ poolId: pool.id, code });
-        toast.success(`Joined ${pool.name}`);
-        setDiscoverPools((prev) => prev.filter((p) => p.id !== pool.id));
-        setMyPools((prev) => [pool, ...prev]);
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Unable to join this pool");
-      } finally {
-        setJoiningId(null);
-      }
-    } else {
-      setJoiningId(pool.id);
-      try {
-        await joinPool({ poolId: pool.id });
-        toast.success(`Joined ${pool.name}`);
-        setDiscoverPools((prev) => prev.filter((p) => p.id !== pool.id));
-        setMyPools((prev) => [pool, ...prev]);
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Unable to join this pool");
-      } finally {
-        setJoiningId(null);
-      }
+  async function runJoin(pool: Pool, code?: string): Promise<boolean> {
+    setJoiningId(pool.id);
+    try {
+      await joinPool(code ? { poolId: pool.id, code } : { poolId: pool.id });
+      toast.success(`Joined ${pool.name}`);
+      setDiscoverPools((prev) => prev.filter((p) => p.id !== pool.id));
+      setMyPools((prev) => [pool, ...prev]);
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to join this pool");
+      return false;
+    } finally {
+      setJoiningId(null);
     }
+  }
+
+  // Private pools ask for the invite code in an in-page box. (The browser's own
+  // prompt() popup is blocked or unsupported in many in-app and mobile browsers,
+  // which made the Join button crash with "prompt() is not supported".)
+  function handleJoin(pool: Pool) {
+    if (pool.privacy === "private") {
+      setInviteCode("");
+      setCodePool(pool);
+      return;
+    }
+    void runJoin(pool);
+  }
+
+  async function submitInviteCode(e: React.FormEvent) {
+    e.preventDefault();
+    const code = inviteCode.trim();
+    if (!codePool || !code) return;
+    const joined = await runJoin(codePool, code);
+    if (joined) setCodePool(null);
   }
 
   useEffect(() => {
@@ -223,6 +239,40 @@ export default function PoolsPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <Dialog open={!!codePool} onOpenChange={(open) => { if (!open && !joiningId) setCodePool(null); }}>
+        <DialogContent>
+          <form onSubmit={submitInviteCode}>
+            <DialogHeader>
+              <DialogTitle>Join {codePool?.name}</DialogTitle>
+              <DialogDescription>
+                This is a private pool. Enter the invite code you were given.
+                {codePool?.type === "monetized" && codePool.entryFee > 0
+                  ? ` Joining takes the ₦${codePool.entryFee.toLocaleString()} entry fee from your wallet.`
+                  : ""}
+              </DialogDescription>
+            </DialogHeader>
+            <input
+              autoFocus
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value)}
+              placeholder="Invite code"
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              className="my-4 h-10 w-full rounded-xl border border-input bg-card px-3 font-mono text-sm uppercase tracking-wider outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={!!joiningId} onClick={() => setCodePool(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!inviteCode.trim() || !!joiningId}>
+                {joiningId ? "Joining…" : "Join pool"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }
