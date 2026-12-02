@@ -24,6 +24,7 @@ export type Pool = {
   competitionId?: string;
   entryFee: number;
   players: number;
+  /** Maximum number of players; 0 means the pool has no limit. */
   maxPlayers: number;
   prizePool: number;
   privacy: "public" | "private";

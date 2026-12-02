@@ -257,7 +257,7 @@ export default function PoolDetailPage() {
     : false;
   const isJoined = joined || isPoolCreator || isMember;
 
-  const totalPot = pool.entryFee * pool.maxPlayers;
+  const totalPot = pool.entryFee * (pool.maxPlayers > 0 ? pool.maxPlayers : pool.players);
   const platformFee = isMonetized ? Math.round(totalPot * 0.1) : 0;
   const prizePoolAfterFee = isMonetized ? totalPot - platformFee : 0;
 
@@ -374,7 +374,7 @@ export default function PoolDetailPage() {
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Prize pool" value={isFree ? "—" : formatNaira(pool.prizePool)} accent="gold" />
         <StatCard label="Entry fee" value={isFree ? "Free" : formatNaira(pool.entryFee)} />
-        <StatCard label="Participants" value={`${pool.players}/${pool.maxPlayers}`} />
+        <StatCard label="Participants" value={pool.maxPlayers > 0 ? `${pool.players}/${pool.maxPlayers}` : `${pool.players}`} />
         <StatCard label="Season progress" value={`${pool.progress}%`} accent="primary" />
       </div>
 

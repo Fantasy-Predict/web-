@@ -783,7 +783,9 @@ export function normalizePool(pool: PoolDoc | Pool, opts?: { mine?: boolean }): 
     competitionId,
     entryFee,
     players,
-    maxPlayers: p.maxMembers ?? players,
+    // 0 = no limit. Old and system pools (World Cup, Global, …) have no maximum; falling back
+    // to the current count made them read "7/7 — full" and impossible to join.
+    maxPlayers: p.maxMembers ?? 0,
     prizePool: isPaid ? Math.round(entryFee * players * 0.9) : 0,
     privacy: p.privacy === "public" ? "public" : "private",
     progress: 0,

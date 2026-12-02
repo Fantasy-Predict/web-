@@ -185,7 +185,8 @@ export function MatchStatus({
 
 export function PoolCard({ pool, onJoin }: { pool: Pool; onJoin?: () => void }) {
   const isFree = pool.type === "free";
-  const isFull = pool.players >= pool.maxPlayers;
+  const hasLimit = pool.maxPlayers > 0;
+  const isFull = hasLimit && pool.players >= pool.maxPlayers;
 
   return (
     <Card className="gap-0 p-5 shadow-[var(--shadow-card)]">
@@ -243,7 +244,7 @@ export function PoolCard({ pool, onJoin }: { pool: Pool; onJoin?: () => void }) 
         <div>
           <dt className="text-xs text-muted-foreground">Players</dt>
           <dd className="num mt-1 font-semibold">
-            {pool.players}/{pool.maxPlayers}
+            {hasLimit ? `${pool.players}/${pool.maxPlayers}` : pool.players}
           </dd>
         </div>
       </dl>
