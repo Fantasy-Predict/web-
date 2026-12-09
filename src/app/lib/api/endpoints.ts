@@ -956,14 +956,19 @@ export async function leavePool(poolId: string): Promise<{ success?: boolean }> 
   });
 }
 
-export async function removePoolMember(poolId: string, memberId: string): Promise<{ success?: boolean }> {
+export async function removePoolMember(poolId: string, memberId: string): Promise<{ success?: boolean; data?: { refunded?: number } }> {
   return apiFetch(`/v1/pools/${encodeURIComponent(poolId)}/members/${encodeURIComponent(memberId)}`, {
     method: "DELETE",
     unwrap: false,
   });
 }
 
-export async function closePool(poolId: string): Promise<{ success?: boolean; refundedMembers?: number; refundAmountEach?: number }> {
+export async function closePool(poolId: string): Promise<{
+  success?: boolean;
+  refundedMembers?: number;
+  refundAmountEach?: number;
+  data?: { refundedMembers?: number; refundTotal?: number; notRefunded?: number };
+}> {
   return apiFetch(`/v1/pools/${encodeURIComponent(poolId)}/close`, {
     method: "POST",
     unwrap: false,
@@ -980,7 +985,14 @@ export type PoolChallenge = {
   opponentId: string;
   poolId: string;
   wager: number;
-  durationDays: 7 | 14 | 21 | 30;
+  /** Old challenges: length in days. */
+  durationDays?: 7 | 14 | 21 | 30 | null;
+  /** New challenges: length in matchdays of the pool's competition. */
+  matchdays?: 1 | 2 | 3 | 4 | null;
+  startMatchday?: number | null;
+  endMatchday?: number | null;
+  /** One row per matchday for the head-to-head table (matchday challenges). */
+  rows?: PoolChallengeRow[];
   startDate?: string | null;
   endDate?: string | null;
   status: "pending" | "accepted" | "declined" | "resolved" | "expired";
@@ -996,16 +1008,35 @@ export type PoolChallenge = {
   daysLeft?: number | null;
 };
 
+export type PoolChallengeRow = {
+  matchday: number;
+  challenger: number | null;
+  opponent: number | null;
+  state: "final" | "live" | "upcoming";
+};
+
 export async function sendPoolChallenge(
   poolId: string,
   opponentId: string,
   wager: number,
-  durationDays: 7 | 14 | 21 | 30
+  matchdays: 1 | 2 | 3 | 4
 ): Promise<PoolChallenge> {
   return apiFetch(`/v1/pool-challenges/pool/${poolId}`, {
     method: "POST",
-    body: { opponentId, wager, durationDays },
+    body: { opponentId, wager, matchdays },
   });
+}
+
+export type NextMatchday = {
+  competitionName: string | null;
+  startMatchday: number | null;
+  firstKickoff: string | null;
+  lastMatchday: number | null;
+};
+
+/** Which matchday a new challenge in this pool would start at. */
+export async function getNextMatchday(poolId: string): Promise<NextMatchday> {
+  return apiFetch(`/v1/pool-challenges/pool/${poolId}/next-matchday`);
 }
 
 export async function respondToPoolChallenge(
@@ -1152,14 +1183,17 @@ export type BackendNotification = {
 };
 
 export type NotificationMeta = {
-  kind?: "pool-challenge" | "pool-challenge-update" | string;
+  kind?: "pool-challenge" | "pool-challenge-update" | "fpl-challenge" | "fpl-challenge-update" | string;
   role?: "opponent" | "challenger";
   challengeId?: string;
+  gwRange?: string;
   poolId?: string;
   poolName?: string;
   status?: "pending" | "accepted" | "declined" | "expired" | "resolved";
   wager?: number;
   durationDays?: number;
+  matchdays?: number | null;
+  lengthText?: string;
   challengerName?: string;
 };
 
@@ -1343,11 +1377,24 @@ export type FplChallenge = {
   opponentTeamName: string | null;
   startGwId: number;
   endGwId: number;
-  status: "pending" | "accepted" | "declined" | "resolved";
+  status: "pending" | "accepted" | "declined" | "resolved" | "expired";
   challengerPoints: number | null;
   opponentPoints: number | null;
   winnerId: string | null;
   createdAt: string;
+  /** Naira each player puts up; 0 = a free challenge. */
+  wager?: number;
+  pot?: number;
+  payout?: number;
+  /** One row per gameweek, for the head-to-head table (accepted / finished challenges). */
+  rows?: FplChallengeRow[];
+};
+
+export type FplChallengeRow = {
+  gwId: number;
+  challenger: number | null;
+  opponent: number | null;
+  state: "final" | "live" | "upcoming";
 };
 
 export type FplSyncStatus = {
@@ -1584,7 +1631,7 @@ export async function getFplH2HResults(leagueId: string, gwId?: number): Promise
 
 // --- FPL Challenges ---
 
-export async function sendFplChallenge(payload: { opponentId: string; startGwId: number; gwCount?: number }): Promise<FplChallenge> {
+export async function sendFplChallenge(payload: { opponentId: string; startGwId: number; gwCount?: number; wager?: number }): Promise<FplChallenge> {
   return apiFetch("/v1/fpl/challenges", { method: "POST", body: payload });
 }
 

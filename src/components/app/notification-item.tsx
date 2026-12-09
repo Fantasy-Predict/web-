@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Check, X } from "lucide-react";
-import { respondToPoolChallenge } from "@/app/lib/api/endpoints";
+import { respondToPoolChallenge, respondToFplChallenge } from "@/app/lib/api/endpoints";
 import type { Notification } from "@/app/lib/notifications";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/app/lib/utils";
@@ -30,17 +30,22 @@ export function NotificationItem({
   onChanged?: () => void;
 }) {
   const meta = n.meta;
-  const isRequest = meta?.kind === "pool-challenge" && meta?.role === "opponent";
+  const isFpl = meta?.kind === "fpl-challenge" || meta?.kind === "fpl-challenge-update";
+  const isRequest =
+    (meta?.kind === "pool-challenge" || meta?.kind === "fpl-challenge") && meta?.role === "opponent";
   const [busy, setBusy] = useState<"accepted" | "declined" | null>(null);
 
   async function respond(action: "accepted" | "declined") {
     if (!meta?.challengeId) return;
     setBusy(action);
     try {
-      await respondToPoolChallenge(meta.challengeId, action);
+      if (isFpl) await respondToFplChallenge(meta.challengeId, action);
+      else await respondToPoolChallenge(meta.challengeId, action);
       toast.success(
         action === "accepted"
-          ? "Challenge accepted. The head-to-head table is now live in the pool."
+          ? isFpl
+            ? "Challenge accepted. The head-to-head table is now live on your Challenges page."
+            : "Challenge accepted. The head-to-head table is now live in the pool."
           : "Challenge declined",
       );
     } catch (error) {
@@ -51,8 +56,8 @@ export function NotificationItem({
     }
   }
 
-  const showTableLink =
-    !!meta?.poolId && (meta.status === "accepted" || meta.status === "resolved");
+  const tableHref = isFpl ? "/fpl/challenges" : meta?.poolId ? `/dashboard/pools/${meta.poolId}` : null;
+  const showTableLink = !!tableHref && (meta?.status === "accepted" || meta?.status === "resolved");
 
   return (
     <div className={cn("border-b border-border px-4 py-3 last:border-0", !n.read && "bg-primary/5")}>
@@ -94,7 +99,7 @@ export function NotificationItem({
 
       {showTableLink && (
         <Link
-          href={`/dashboard/pools/${meta?.poolId}`}
+          href={tableHref ?? "#"}
           className="mt-1.5 inline-block text-[11px] font-medium text-primary underline underline-offset-2"
         >
           View head-to-head table

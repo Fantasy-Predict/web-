@@ -43,16 +43,27 @@ function ClassicStandings({
   const [challenging, setChallenging] = useState<string | null>(null);
   const [challengeTarget, setChallengeTarget] = useState<FplLeagueMember | null>(null);
   const [gwCount, setGwCount] = useState(1);
+  const [wager, setWager] = useState("");
 
   async function sendChallenge() {
     if (!challengeTarget?.userId || !currentGwId) return;
+    const wagerNum = wager.trim() === "" ? 0 : Number(wager);
+    if (!Number.isFinite(wagerNum) || wagerNum < 0) {
+      toast.error("Enter a valid wager, or leave it empty for a free challenge");
+      return;
+    }
     setChallenging(challengeTarget._id);
     try {
-      await sendFplChallenge({ opponentId: challengeTarget.userId, startGwId: currentGwId, gwCount });
+      await sendFplChallenge({ opponentId: challengeTarget.userId, startGwId: currentGwId, gwCount, wager: wagerNum });
       const label = gwCount === 1 ? `GW${currentGwId}` : `GW${currentGwId}–GW${Math.min(currentGwId + gwCount - 1, 38)}`;
-      toast.success(`Challenge sent to ${challengeTarget.teamName} for ${label}!`);
+      toast.success(
+        wagerNum > 0
+          ? `Challenge sent to ${challengeTarget.teamName} for ${label}. Your ₦${wagerNum.toLocaleString("en-NG")} wager is held until they answer.`
+          : `Challenge sent to ${challengeTarget.teamName} for ${label}!`,
+      );
       setChallengeTarget(null);
       setGwCount(1);
+      setWager("");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to send challenge");
     } finally {
@@ -103,7 +114,7 @@ function ClassicStandings({
                     <button
                       type="button"
                       disabled={challenging === m._id}
-                      onClick={() => { setChallengeTarget(m); setGwCount(1); }}
+                      onClick={() => { setChallengeTarget(m); setGwCount(1); setWager(""); }}
                       title={`Challenge ${m.teamName}`}
                       className="flex h-7 w-7 items-center justify-center rounded-lg border border-border hover:bg-accent disabled:opacity-50"
                     >
@@ -138,14 +149,45 @@ function ClassicStandings({
           </div>
           <p className="text-xs text-muted-foreground mb-4">
             GW{currentGwId} → GW{Math.min(currentGwId + gwCount - 1, 38)} · {gwCount === 1 ? "1 gameweek" : `${gwCount} gameweeks`}
+            {" "}(if that gameweek has already begun, it starts at the next one)
           </p>
+
+          <label className="mb-1 block text-xs font-semibold" htmlFor="fpl-wager">Wager (₦, optional)</label>
+          <input
+            id="fpl-wager"
+            inputMode="numeric"
+            value={wager}
+            onChange={e => setWager(e.target.value.replace(/\D/g, ""))}
+            placeholder="0 = a free challenge"
+            className="mb-2 h-10 w-full rounded-xl border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {[500, 1000, 5000, 10000].map(v => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setWager(String(v))}
+                className="rounded-lg border border-border px-2.5 py-1 text-xs hover:bg-accent"
+              >
+                ₦{v.toLocaleString("en-NG")}
+              </button>
+            ))}
+          </div>
+          {Number(wager) > 0 ? (
+            <p className="mb-4 rounded-lg bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
+              ₦{Number(wager).toLocaleString("en-NG")} is taken from your wallet now and refunded if they decline or don&apos;t answer within 48 hours.
+              If they accept, they put up the same amount. The higher total points wins 90% of the pot (₦{Math.floor(Number(wager) * 2 * 0.9).toLocaleString("en-NG")}); a draw refunds you both.
+            </p>
+          ) : (
+            <p className="mb-4 text-[11px] text-muted-foreground">No wager: a free challenge for bragging rights.</p>
+          )}
           <button
             type="button"
             disabled={!!challenging}
             onClick={sendChallenge}
             className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
           >
-            {challenging ? "Sending…" : "Send Challenge"}
+            {challenging ? "Sending…" : Number(wager) > 0 ? `Send challenge · hold ₦${Number(wager).toLocaleString("en-NG")}` : "Send Challenge"}
           </button>
         </div>
       </div>

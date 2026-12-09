@@ -12,7 +12,8 @@ import { Avatar, AvatarFallback } from "../../../../components/ui/avatar";
 import { StatCard } from "../../../../components/app/card";
 import { Sheet, SheetContent, SheetTitle } from "../../../../components/ui/sheet";
 import { formatNaira, type Pool } from "../../../lib/mock-data";
-import { getPool, getPoolMembers, getProfile, joinPool, updatePoolMemberStatus, getPoolMemberLeaderboard, getPoolChallenges, sendPoolChallenge, respondToPoolChallenge, leavePool, removePoolMember, closePool, type PoolMember, type PoolMemberBoardRow, type PoolChallenge } from "../../../lib/api/endpoints";
+import { getPool, getPoolMembers, getProfile, joinPool, updatePoolMemberStatus, getPoolMemberLeaderboard, getPoolChallenges, sendPoolChallenge, getNextMatchday, respondToPoolChallenge, leavePool, removePoolMember, closePool, type PoolMember, type PoolMemberBoardRow, type PoolChallenge, type NextMatchday } from "../../../lib/api/endpoints";
+import { UserMinus } from "lucide-react";
 import { DeltaChip } from "../../../../components/app/delta-chip";
 import { applySeasonProgress } from "../../../lib/season-progress";
 import { notifyPool } from "../../../lib/notifications";
@@ -47,7 +48,8 @@ export default function PoolDetailPage() {
   const [challengeSheetOpen, setChallengeSheetOpen] = useState(false);
   const [challengeTarget, setChallengeTarget] = useState<PoolMember | null>(null);
   const [challengeWager, setChallengeWager] = useState("");
-  const [challengeDuration, setChallengeDuration] = useState<7 | 14 | 21 | 30>(7);
+  const [challengeMatchdays, setChallengeMatchdays] = useState<1 | 2 | 3 | 4>(1);
+  const [nextMatchday, setNextMatchday] = useState<NextMatchday | null>(null);
   const [challengeSending, setChallengeSending] = useState(false);
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -140,7 +142,9 @@ export default function PoolDetailPage() {
   function openChallengeSheet(member: PoolMember) {
     setChallengeTarget(member);
     setChallengeWager("");
-    setChallengeDuration(7);
+    setChallengeMatchdays(1);
+    setNextMatchday(null);
+    getNextMatchday(poolId).then(setNextMatchday).catch(() => setNextMatchday(null));
     setChallengeSheetOpen(true);
   }
 
@@ -153,7 +157,7 @@ export default function PoolDetailPage() {
     }
     setChallengeSending(true);
     try {
-      await sendPoolChallenge(poolId, challengeTarget.userId ?? challengeTarget.user?._id ?? "", wagerNum, challengeDuration);
+      await sendPoolChallenge(poolId, challengeTarget.userId ?? challengeTarget.user?._id ?? "", wagerNum, challengeMatchdays);
       toast.success("Challenge sent!");
       setChallengeSheetOpen(false);
       // Refresh challenges list
@@ -198,10 +202,14 @@ export default function PoolDetailPage() {
     if (!pool) return;
     setClosing(true);
     try {
-      await closePool(poolId);
+      const result = await closePool(poolId);
+      const refundedCount = result?.data?.refundedMembers ?? 0;
+      const refundTotal = result?.data?.refundTotal ?? 0;
       toast.success(
         pool.type === "monetized"
-          ? "Pool closed — entry fees refunded to members"
+          ? refundedCount > 0
+            ? `Pool closed. ₦${refundTotal.toLocaleString("en-NG")} refunded to ${refundedCount} player${refundedCount === 1 ? "" : "s"}.`
+            : "Pool closed. There were no entry fees to refund."
           : "Pool closed"
       );
       router.push("/dashboard/pools");
@@ -216,8 +224,13 @@ export default function PoolDetailPage() {
   async function handleRemoveMember(memberId: string) {
     setRemovingMemberId(memberId);
     try {
-      await removePoolMember(poolId, memberId);
-      toast.success("Member removed from pool");
+      const res = await removePoolMember(poolId, memberId);
+      const refunded = res?.data?.refunded ?? 0;
+      toast.success(
+        refunded > 0
+          ? `Member removed. Their ₦${refunded.toLocaleString("en-NG")} entry fee was refunded.`
+          : "Member removed from pool",
+      );
       const updated = await getPoolMembers(poolId);
       setMembers(updated ?? []);
     } catch (error) {
@@ -599,7 +612,7 @@ export default function PoolDetailPage() {
                             disabled={removingMemberId === member._id}
                             onClick={() => handleRemoveMember(member._id!)}
                           >
-                            {removingMemberId === member._id ? "…" : "Confirm"}
+                            {removingMemberId === member._id ? "…" : isMonetized ? "Remove & refund" : "Confirm"}
                           </Button>
                           <Button
                             size="sm"
@@ -616,7 +629,9 @@ export default function PoolDetailPage() {
                           variant="outline"
                           className="h-7 px-2 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
                           onClick={() => setConfirmRemoveId(member._id!)}
+                          title="Remove this player from the pool"
                         >
+                          <UserMinus className="mr-1 h-3.5 w-3.5" />
                           Remove
                         </Button>
                       )
@@ -658,7 +673,9 @@ export default function PoolDetailPage() {
                       <div className="flex items-center justify-between gap-3">
                         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Head-to-head</p>
                         <p className="text-xs text-muted-foreground">
-                          {c.daysLeft != null ? (c.daysLeft === 0 ? "Ends today" : `${c.daysLeft} day${c.daysLeft === 1 ? "" : "s"} left`) : ""}
+                          {c.matchdays
+                            ? `${c.matchdays} matchday${c.matchdays === 1 ? "" : "s"} · MD ${c.startMatchday}${c.endMatchday !== c.startMatchday ? `–${c.endMatchday}` : ""}`
+                            : c.daysLeft != null ? (c.daysLeft === 0 ? "Ends today" : `${c.daysLeft} day${c.daysLeft === 1 ? "" : "s"} left`) : ""}
                         </p>
                       </div>
                       <table className="mt-3 w-full text-sm">
@@ -682,6 +699,34 @@ export default function PoolDetailPage() {
                           </tr>
                         </tbody>
                       </table>
+                      {c.rows && c.rows.length > 0 && (
+                        <table className="mt-3 w-full text-xs">
+                          <thead>
+                            <tr className="text-left text-muted-foreground">
+                              <th className="pb-1.5 font-medium">Matchday</th>
+                              <th className="pb-1.5 text-right font-medium">{myName ?? "You"}</th>
+                              <th className="pb-1.5 text-right font-medium">{theirName ?? "Opponent"}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {c.rows.map((r) => {
+                              const mine = iAmChallenger ? r.challenger : r.opponent;
+                              const theirs = iAmChallenger ? r.opponent : r.challenger;
+                              return (
+                                <tr key={r.matchday} className="border-t border-border">
+                                  <td className="py-1.5">
+                                    MD {r.matchday}
+                                    {r.state === "live" && <span className="ml-1.5 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-600 dark:text-blue-400">live</span>}
+                                    {r.state === "upcoming" && <span className="ml-1.5 text-[10px] text-muted-foreground">not started</span>}
+                                  </td>
+                                  <td className="num py-1.5 text-right font-semibold">{mine ?? "—"}</td>
+                                  <td className="num py-1.5 text-right font-semibold">{theirs ?? "—"}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      )}
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span className="font-semibold text-foreground">{leading}</span>
                         <span>
@@ -719,7 +764,7 @@ export default function PoolDetailPage() {
                             statusText = iAmChallenger ? `Waiting for ${opponentLabel}` : "Waiting for you";
                             statusClass = "text-amber-600 dark:text-amber-400";
                           } else if (c.status === "accepted") {
-                            statusText = c.daysLeft != null ? `Live · ${c.daysLeft === 0 ? "ends today" : `${c.daysLeft}d left`}` : "Live";
+                            statusText = c.matchdays ? "Live" : c.daysLeft != null ? `Live · ${c.daysLeft === 0 ? "ends today" : `${c.daysLeft}d left`}` : "Live";
                             statusClass = "text-blue-600 dark:text-blue-400";
                           } else if (c.status === "resolved") {
                             statusText = c.winnerId === "tie" ? "Tied · refunded" : c.winnerId === currentUserId ? "You won" : "You lost";
@@ -738,7 +783,11 @@ export default function PoolDetailPage() {
                                 </span>
                               </td>
                               <td className="num px-4 py-3 text-right">₦{c.wager.toLocaleString("en-NG")}</td>
-                              <td className="px-4 py-3">{c.durationDays} days</td>
+                              <td className="px-4 py-3">
+                                {c.matchdays
+                                  ? `${c.matchdays} matchday${c.matchdays === 1 ? "" : "s"}${c.startMatchday != null ? ` (MD ${c.startMatchday}${c.endMatchday !== c.startMatchday ? `–${c.endMatchday}` : ""})` : ""}`
+                                  : `${c.durationDays} days`}
+                              </td>
                               <td className="num px-4 py-3 text-right">{showScore ? `${myPts ?? 0} – ${theirPts ?? 0}` : "—"}</td>
                               <td className="px-4 py-3">
                                 {isIncoming ? (
@@ -869,7 +918,7 @@ export default function PoolDetailPage() {
           <div className="border-b border-border px-5 py-5">
             <p className="font-semibold">Challenge {challengeTarget?.username ?? challengeTarget?.firstName ?? "this player"}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Whoever scores more prediction points from matches during the challenge period wins. 90% goes to the winner, 10% platform fee.
+              Whoever scores more prediction points on the challenge's matchdays wins. 90% goes to the winner, 10% platform fee.
             </p>
           </div>
           <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
@@ -889,24 +938,46 @@ export default function PoolDetailPage() {
             </div>
             <div>
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide block mb-1.5">
-                Duration
+                Length (matchdays)
               </label>
               <div className="grid grid-cols-2 gap-2">
-                {([7, 14, 21, 30] as const).map((d) => (
+                {([1, 2, 3, 4] as const).map((d) => (
                   <button
                     key={d}
-                    onClick={() => setChallengeDuration(d)}
+                    onClick={() => setChallengeMatchdays(d)}
                     className={cn(
                       "rounded-xl border py-2.5 text-sm font-medium transition-colors",
-                      challengeDuration === d
+                      challengeMatchdays === d
                         ? "border-primary bg-primary/10 text-primary"
                         : "border-border text-muted-foreground hover:bg-accent"
                     )}
                   >
-                    {d === 7 ? "1 Week" : d === 14 ? "2 Weeks" : d === 21 ? "3 Weeks" : "1 Month"}
+                    {d === 1 ? "1 matchday" : `${d} matchdays`}
+                    <span className="block text-[10px] font-normal text-muted-foreground">
+                      {d === 1 ? "one weekend" : d === 2 ? "two weekends" : d === 3 ? "three weekends" : "four weekends"}
+                    </span>
                   </button>
                 ))}
               </div>
+              <p className="mt-2 rounded-lg bg-muted/40 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                {nextMatchday?.startMatchday != null ? (
+                  <>
+                    Counts <span className="font-semibold text-foreground">
+                      {nextMatchday.competitionName ?? "league"} matchday{challengeMatchdays > 1 ? "s" : ""}{" "}
+                      {nextMatchday.startMatchday}
+                      {Math.min(nextMatchday.startMatchday + challengeMatchdays - 1, nextMatchday.lastMatchday ?? 99) > nextMatchday.startMatchday
+                        ? `–${Math.min(nextMatchday.startMatchday + challengeMatchdays - 1, nextMatchday.lastMatchday ?? 99)}`
+                        : ""}
+                    </span>
+                    {nextMatchday.firstKickoff
+                      ? `, starting with the first kick-off on ${new Date(nextMatchday.firstKickoff).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
+                      : ""}
+                    . Predictions you and they have already made for these matches count; matches before that don&apos;t.
+                  </>
+                ) : (
+                  "Counts the next matchdays that haven't kicked off yet. Predictions already made for those matches count; earlier matches don't."
+                )}
+              </p>
             </div>
             {challengeWager && Number(challengeWager) > 0 && (
               <div className="rounded-xl border border-border bg-card p-4 text-sm space-y-1.5">
