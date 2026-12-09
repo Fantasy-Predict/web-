@@ -24,7 +24,7 @@ export type ScoringResult = {
  * Points System:
  * - Exact score: 5 points
  * - Close (goal margin): 3 points
- * - Correct outcome: 1 point
+ * - Correct outcome: 2 points (matches the server, which is what actually awards points)
  * - Wrong: 0 points
  */
 export function calculatePoints(
@@ -44,21 +44,22 @@ export function calculatePoints(
   }
 
   // 2. Check Goal Margin (Close)
-  const predictedMargin = Math.abs(prediction.homeScore - prediction.awayScore);
-  const actualMargin = Math.abs(actual.homeScore - actual.awayScore);
+  // Same rule as the server: the goal difference must match exactly (2-1 and 3-2 are both +1).
+  const predictedMargin = prediction.homeScore - prediction.awayScore;
+  const actualMargin = actual.homeScore - actual.awayScore;
 
   if (predictedMargin === actualMargin) {
     return {
       points: 3,
       label: "Close",
-      description: `Correct goal margin (${actualMargin} goal difference).`,
+      description: `Correct goal margin (${Math.abs(actualMargin)} goal difference).`,
     };
   }
 
   // 3. Check Outcome (Correct)
   if (prediction.outcome === actual.outcome) {
     return {
-      points: 1,
+      points: 2,
       label: "Correct",
       description: "Correct outcome (win/draw/loss).",
     };
