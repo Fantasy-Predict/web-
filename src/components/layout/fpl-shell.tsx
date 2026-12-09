@@ -31,6 +31,7 @@ import { Sheet, SheetContent, SheetTitle } from "../../components/ui/sheet";
 import { getProfile } from "../../app/lib/api/endpoints";
 import { clearSession } from "../../app/lib/api/session";
 import { useNotifications } from "../../app/lib/notifications";
+import { NotificationItem } from "../app/notification-item";
 import { LinkBanner } from "../fpl/link-banner";
 import { cn } from "../../app/lib/utils";
 
@@ -102,7 +103,7 @@ export function FplShell({
   const pathname = usePathname();
   const router = useRouter();
   const [initials, setInitials] = useState("FP");
-  const { notifications, unreadCount, markAllRead } = useNotifications();
+  const { notifications, unreadCount, markAllRead, refresh: refreshNotifications } = useNotifications();
   const [showNotifications, setShowNotifications] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -300,16 +301,12 @@ export function FplShell({
                           <p className="px-4 py-6 text-center text-xs text-muted-foreground">No notifications yet</p>
                         ) : (
                           notifications.slice(0, 10).map((n) => (
-                            <div
+                            <NotificationItem
                               key={n.id}
-                              className={cn("border-b border-border px-4 py-3 last:border-0", !n.read && "bg-primary/5")}
-                            >
-                              <div className="flex items-center justify-between">
-                                <p className="text-sm font-semibold">{n.title}</p>
-                                <span className="text-[10px] tabular-nums text-muted-foreground">{formatNotifTime(n.timestamp)}</span>
-                              </div>
-                              <p className="mt-0.5 text-xs text-muted-foreground">{n.body}</p>
-                            </div>
+                              n={n}
+                              timeLabel={formatNotifTime(n.timestamp)}
+                              onChanged={refreshNotifications}
+                            />
                           ))
                         )}
                       </div>

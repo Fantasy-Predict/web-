@@ -983,11 +983,17 @@ export type PoolChallenge = {
   durationDays: 7 | 14 | 21 | 30;
   startDate?: string | null;
   endDate?: string | null;
-  status: "pending" | "accepted" | "declined" | "resolved";
+  status: "pending" | "accepted" | "declined" | "resolved" | "expired";
   challengerPoints?: number | null;
   opponentPoints?: number | null;
   winnerId?: string | null;
   createdAt?: string;
+  /** Added by the server for the table and the head-to-head card. */
+  challengerName?: string;
+  opponentName?: string;
+  pot?: number;
+  payout?: number;
+  daysLeft?: number | null;
 };
 
 export async function sendPoolChallenge(
@@ -1141,6 +1147,20 @@ export type BackendNotification = {
   type: "prediction" | "pool" | "payment" | "system";
   read: boolean;
   createdAt: string;
+  /** Structured data, e.g. a pool challenge that can be accepted or declined from the bell. */
+  meta?: NotificationMeta | null;
+};
+
+export type NotificationMeta = {
+  kind?: "pool-challenge" | "pool-challenge-update" | string;
+  role?: "opponent" | "challenger";
+  challengeId?: string;
+  poolId?: string;
+  poolName?: string;
+  status?: "pending" | "accepted" | "declined" | "expired" | "resolved";
+  wager?: number;
+  durationDays?: number;
+  challengerName?: string;
 };
 
 export async function getNotifications(): Promise<BackendNotification[]> {

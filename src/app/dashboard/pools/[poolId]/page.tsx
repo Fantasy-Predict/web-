@@ -634,80 +634,155 @@ export default function PoolDetailPage() {
 
           {/* H2H Challenges Tab */}
           {activeTab === "h2h" && (
-          <Card className="mt-4 gap-0 overflow-hidden p-0 shadow-[var(--shadow-card)]">
+          <div className="mt-4 space-y-4">
             {challengesLoading ? (
-              <div className="space-y-3 p-5">
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="h-14 rounded-lg bg-muted animate-pulse" />
-                ))}
-              </div>
+              <Card className="gap-0 overflow-hidden p-0 shadow-[var(--shadow-card)]">
+                <div className="space-y-3 p-5">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="h-14 rounded-lg bg-muted animate-pulse" />
+                  ))}
+                </div>
+              </Card>
             ) : challenges && challenges.length > 0 ? (
-              <ul className="divide-y divide-border">
-                {challenges.map((c) => {
-                  const isChallenger = c.challengerId === currentUserId;
-                  const isPending = c.status === "pending";
-                  const isIncoming = isPending && !isChallenger;
-                  const durationLabel = `${c.durationDays}d`;
-                  const statusColors: Record<string, string> = {
-                    pending: "text-amber-600 dark:text-amber-400",
-                    accepted: "text-blue-600 dark:text-blue-400",
-                    declined: "text-muted-foreground",
-                    resolved: c.winnerId === currentUserId ? "text-green-600 dark:text-green-400" : c.winnerId === "tie" ? "text-muted-foreground" : "text-destructive",
-                  };
+              <>
+                {/* Head-to-head: a live scoreboard for every challenge that is running */}
+                {challenges.filter((c) => c.status === "accepted").map((c) => {
+                  const iAmChallenger = c.challengerId === currentUserId;
+                  const myName = iAmChallenger ? c.challengerName : c.opponentName;
+                  const theirName = iAmChallenger ? c.opponentName : c.challengerName;
+                  const myPts = (iAmChallenger ? c.challengerPoints : c.opponentPoints) ?? 0;
+                  const theirPts = (iAmChallenger ? c.opponentPoints : c.challengerPoints) ?? 0;
+                  const leading = myPts === theirPts ? "Level" : myPts > theirPts ? "You're ahead" : `${theirName ?? "They"} lead`;
                   return (
-                    <li key={c._id} className="flex items-center justify-between gap-3 px-5 py-4">
-                      <div>
-                        <p className="text-sm font-medium">
-                          {isChallenger ? "You challenged" : "Incoming challenge"} · ₦{c.wager.toLocaleString("en-NG")} wager · {durationLabel}
-                        </p>
-                        {c.status === "resolved" && (
-                          <p className="text-xs text-muted-foreground">
-                            {c.winnerId === "tie" ? "Tied — refunded" : c.winnerId === currentUserId ? "You won" : "Opponent won"}{" "}
-                            · You: {c.challengerPoints ?? c.opponentPoints ?? 0} pts
-                          </p>
-                        )}
-                        {(c.status === "accepted") && c.endDate && (
-                          <p className="text-xs text-muted-foreground">
-                            Ends {new Date(c.endDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
-                          </p>
-                        )}
-                        <p className={cn("text-xs font-semibold capitalize", statusColors[c.status])}>
-                          {c.status}
+                    <Card key={`h2h-${c._id}`} className="gap-0 p-5 shadow-[var(--shadow-card)]">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Head-to-head</p>
+                        <p className="text-xs text-muted-foreground">
+                          {c.daysLeft != null ? (c.daysLeft === 0 ? "Ends today" : `${c.daysLeft} day${c.daysLeft === 1 ? "" : "s"} left`) : ""}
                         </p>
                       </div>
-                      {isIncoming && (
-                        <div className="flex gap-1.5 shrink-0">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 text-xs text-green-600 border-green-500/30 hover:bg-green-500/10"
-                            disabled={respondingId === c._id}
-                            onClick={() => handleRespond(c._id, "accepted")}
-                          >
-                            Accept
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 text-xs text-red-600 border-red-500/30 hover:bg-red-500/10"
-                            disabled={respondingId === c._id}
-                            onClick={() => handleRespond(c._id, "declined")}
-                          >
-                            Decline
-                          </Button>
-                        </div>
-                      )}
-                    </li>
+                      <table className="mt-3 w-full text-sm">
+                        <thead>
+                          <tr className="text-left text-xs text-muted-foreground">
+                            <th className="pb-2 font-medium">Player</th>
+                            <th className="pb-2 text-right font-medium">Points</th>
+                            <th className="pb-2 text-right font-medium">Wager</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr className="border-t border-border">
+                            <td className="py-2 font-medium">{myName ?? "You"} <span className="text-xs text-muted-foreground">(you)</span></td>
+                            <td className={cn("num py-2 text-right font-semibold", myPts > theirPts && "text-green-600 dark:text-green-400")}>{myPts}</td>
+                            <td className="num py-2 text-right">₦{c.wager.toLocaleString("en-NG")}</td>
+                          </tr>
+                          <tr className="border-t border-border">
+                            <td className="py-2 font-medium">{theirName ?? "Opponent"}</td>
+                            <td className={cn("num py-2 text-right font-semibold", theirPts > myPts && "text-green-600 dark:text-green-400")}>{theirPts}</td>
+                            <td className="num py-2 text-right">₦{c.wager.toLocaleString("en-NG")}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="font-semibold text-foreground">{leading}</span>
+                        <span>
+                          Pot ₦{(c.pot ?? c.wager * 2).toLocaleString("en-NG")} · winner gets ₦{(c.payout ?? Math.floor(c.wager * 2 * 0.9)).toLocaleString("en-NG")}
+                        </span>
+                      </div>
+                    </Card>
                   );
                 })}
-              </ul>
+
+                {/* All challenges */}
+                <Card className="gap-0 overflow-hidden p-0 shadow-[var(--shadow-card)]">
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[34rem] text-sm">
+                      <thead>
+                        <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                          <th className="px-4 py-3 font-medium">Opponent</th>
+                          <th className="px-4 py-3 text-right font-medium">Wager</th>
+                          <th className="px-4 py-3 font-medium">Length</th>
+                          <th className="px-4 py-3 text-right font-medium">Score (you–them)</th>
+                          <th className="px-4 py-3 font-medium">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {challenges.map((c) => {
+                          const iAmChallenger = c.challengerId === currentUserId;
+                          const opponentLabel = (iAmChallenger ? c.opponentName : c.challengerName) ?? "Player";
+                          const myPts = iAmChallenger ? c.challengerPoints : c.opponentPoints;
+                          const theirPts = iAmChallenger ? c.opponentPoints : c.challengerPoints;
+                          const showScore = c.status === "accepted" || c.status === "resolved";
+                          const isIncoming = c.status === "pending" && !iAmChallenger;
+                          let statusText = "";
+                          let statusClass = "text-muted-foreground";
+                          if (c.status === "pending") {
+                            statusText = iAmChallenger ? `Waiting for ${opponentLabel}` : "Waiting for you";
+                            statusClass = "text-amber-600 dark:text-amber-400";
+                          } else if (c.status === "accepted") {
+                            statusText = c.daysLeft != null ? `Live · ${c.daysLeft === 0 ? "ends today" : `${c.daysLeft}d left`}` : "Live";
+                            statusClass = "text-blue-600 dark:text-blue-400";
+                          } else if (c.status === "resolved") {
+                            statusText = c.winnerId === "tie" ? "Tied · refunded" : c.winnerId === currentUserId ? "You won" : "You lost";
+                            statusClass = c.winnerId === currentUserId ? "text-green-600 dark:text-green-400" : c.winnerId === "tie" ? "text-muted-foreground" : "text-destructive";
+                          } else if (c.status === "declined") {
+                            statusText = "Declined";
+                          } else if (c.status === "expired") {
+                            statusText = "Expired · refunded";
+                          }
+                          return (
+                            <tr key={c._id} className="border-b border-border last:border-0">
+                              <td className="px-4 py-3 font-medium">
+                                {opponentLabel}
+                                <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
+                                  {iAmChallenger ? "you challenged" : "challenged you"}
+                                </span>
+                              </td>
+                              <td className="num px-4 py-3 text-right">₦{c.wager.toLocaleString("en-NG")}</td>
+                              <td className="px-4 py-3">{c.durationDays} days</td>
+                              <td className="num px-4 py-3 text-right">{showScore ? `${myPts ?? 0} – ${theirPts ?? 0}` : "—"}</td>
+                              <td className="px-4 py-3">
+                                {isIncoming ? (
+                                  <div className="flex gap-1.5">
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 border-green-500/30 px-2 text-xs text-green-600 hover:bg-green-500/10"
+                                      disabled={respondingId === c._id}
+                                      onClick={() => handleRespond(c._id, "accepted")}
+                                    >
+                                      Accept
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 border-red-500/30 px-2 text-xs text-red-600 hover:bg-red-500/10"
+                                      disabled={respondingId === c._id}
+                                      onClick={() => handleRespond(c._id, "declined")}
+                                    >
+                                      Decline
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <span className={cn("text-xs font-semibold", statusClass)}>{statusText}</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+              </>
             ) : (
-              <div className="px-5 py-10 text-center">
-                <p className="text-sm text-muted-foreground">No challenges yet.</p>
-                <p className="mt-1 text-xs text-muted-foreground">Go to the Members tab and hit "Challenge" on any player.</p>
-              </div>
+              <Card className="gap-0 overflow-hidden p-0 shadow-[var(--shadow-card)]">
+                <div className="px-5 py-10 text-center">
+                  <p className="text-sm text-muted-foreground">No challenges yet.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Go to the Members tab and hit &quot;Challenge&quot; on any player.</p>
+                </div>
+              </Card>
             )}
-          </Card>
+          </div>
           )}
         </section>
 

@@ -28,6 +28,7 @@ import { getProfile, getWallet, getTransactions } from "../../app/lib/api/endpoi
 import type { Transaction } from "../../app/lib/mock-data";
 import { clearSession } from "../../app/lib/api/session";
 import { useNotifications } from "../../app/lib/notifications";
+import { NotificationItem } from "../app/notification-item";
 import { cn } from "../../app/lib/utils";
 
 function formatNotifTime(ts: number): string {
@@ -91,7 +92,7 @@ export function AppShell({
   const [searchQuery, setSearchQuery] = useState("");
   const searchDebounce = useRef<ReturnType<typeof setTimeout>>(null);
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
-  const { notifications, unreadCount, markAllRead } = useNotifications();
+  const { notifications, unreadCount, markAllRead, refresh: refreshNotifications } = useNotifications();
   const [showNotifications, setShowNotifications] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -357,21 +358,12 @@ export function AppShell({
                           </p>
                         ) : (
                           notifications.slice(0, 10).map((n) => (
-                            <div
+                            <NotificationItem
                               key={n.id}
-                              className={cn(
-                                "border-b border-border px-4 py-3 last:border-0",
-                                !n.read && "bg-primary/5",
-                              )}
-                            >
-                              <div className="flex items-center justify-between">
-                                <p className="text-sm font-semibold">{n.title}</p>
-                                <span className="text-[10px] tabular-nums text-muted-foreground">
-                                  {formatNotifTime(n.timestamp)}
-                                </span>
-                              </div>
-                              <p className="mt-0.5 text-xs text-muted-foreground">{n.body}</p>
-                            </div>
+                              n={n}
+                              timeLabel={formatNotifTime(n.timestamp)}
+                              onChanged={refreshNotifications}
+                            />
                           ))
                         )}
                       </div>

@@ -6,6 +6,7 @@ import {
   markAllNotificationsRead,
   clearNotifications as apiClearNotifications,
   type BackendNotification,
+  type NotificationMeta,
 } from "./api/endpoints";
 
 export type Notification = {
@@ -15,6 +16,7 @@ export type Notification = {
   timestamp: number;
   read: boolean;
   type: "prediction" | "pool" | "payment" | "system";
+  meta?: NotificationMeta | null;
 };
 
 function fromBackend(n: BackendNotification): Notification {
@@ -25,6 +27,7 @@ function fromBackend(n: BackendNotification): Notification {
     timestamp: new Date(n.createdAt).getTime(),
     read: n.read,
     type: n.type,
+    meta: n.meta ?? null,
   };
 }
 
@@ -90,6 +93,7 @@ export function useNotifications() {
     unreadCount,
     markAllRead: handleMarkAllRead,
     markRead,
+    refresh: fetchNotifications,
     clearAllNotifications: handleClearAll,
   };
 }
