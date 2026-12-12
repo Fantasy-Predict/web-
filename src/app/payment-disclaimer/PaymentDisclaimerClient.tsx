@@ -179,8 +179,9 @@ export default function PaymentDisclaimerClient() {
                 Fantasy Predict aims to be transparent about all payment-related charges.
               </li>
               <li>
-                Third-party processing fees, where applicable, will be displayed before users
-                confirm a transaction.
+                Fantasy Predict covers the payment processing fee when you add money to your
+                wallet. You pay exactly the amount you choose to add, and that same amount is
+                credited to your wallet.
               </li>
               <li>No hidden fees.</li>
             </ul>
