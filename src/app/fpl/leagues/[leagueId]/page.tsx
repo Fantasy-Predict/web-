@@ -2,13 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { use } from "react";
-import { Copy, Share2, Swords, TrendingDown, TrendingUp, Trophy } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Copy, Share2, Swords, TrendingDown, TrendingUp, Trophy, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import {
   getFplLeagueStandings,
   getFplH2HResults,
   getFplCurrentGameweek,
   sendFplChallenge,
+  leaveFplLeague,
+  removeFplLeagueMember,
+  closeFplLeague,
   getMyProfile,
   type FplLeague,
   type FplLeagueMember,
@@ -35,10 +39,14 @@ function ClassicStandings({
   members,
   currentGwId,
   myUserId,
+  canRemove,
+  onRemove,
 }: {
   members: FplLeagueMember[];
   currentGwId: number | null;
   myUserId: string | null;
+  canRemove: boolean;
+  onRemove: (member: FplLeagueMember) => void;
 }) {
   const [challenging, setChallenging] = useState<string | null>(null);
   const [challengeTarget, setChallengeTarget] = useState<FplLeagueMember | null>(null);
@@ -119,6 +127,16 @@ function ClassicStandings({
                       className="flex h-7 w-7 items-center justify-center rounded-lg border border-border hover:bg-accent disabled:opacity-50"
                     >
                       <Swords className="h-3.5 w-3.5 text-muted-foreground" />
+                    </button>
+                  )}
+                  {canRemove && m.userId && m.userId !== myUserId && (
+                    <button
+                      type="button"
+                      onClick={() => onRemove(m)}
+                      title={`Remove ${m.teamName}`}
+                      className="mt-1 flex h-7 w-7 items-center justify-center rounded-lg border border-border hover:bg-destructive/10"
+                    >
+                      <UserMinus className="h-3.5 w-3.5 text-destructive" />
                     </button>
                   )}
                 </td>
@@ -269,8 +287,14 @@ function H2HStandings({ members, results, gwId }: { members: FplLeagueMember[]; 
   );
 }
 
+const naira = (value: number) => `₦${value.toLocaleString("en-NG")}`;
+
 export default function FplLeagueDetailPage({ params }: { params: Promise<{ leagueId: string }> }) {
   const { leagueId } = use(params);
+  const router = useRouter();
+  const [confirm, setConfirm] = useState<"leave" | "close" | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<FplLeagueMember | null>(null);
+  const [busy, setBusy] = useState(false);
   const [league, setLeague] = useState<FplLeague | null>(null);
   const [members, setMembers] = useState<FplLeagueMember[]>([]);
   const [h2hResults, setH2hResults] = useState<FplH2HResult[]>([]);
@@ -306,6 +330,54 @@ export default function FplLeagueDetailPage({ params }: { params: Promise<{ leag
 
     return () => { active = false; };
   }, [leagueId]);
+
+  async function handleLeave() {
+    if (!league) return;
+    setBusy(true);
+    try {
+      const result = await leaveFplLeague(league._id);
+      toast.success(result.refunded > 0 ? `You left the league. Your ${naira(result.refunded)} entry fee was refunded.` : "You left the league.");
+      router.push("/fpl/leagues");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not leave the league");
+      setBusy(false);
+      setConfirm(null);
+    }
+  }
+
+  async function handleClose() {
+    if (!league) return;
+    setBusy(true);
+    try {
+      const result = await closeFplLeague(league._id);
+      toast.success(
+        result.refundTotal > 0
+          ? `League closed. ${naira(result.refundTotal)} was refunded to ${result.refundedMembers} member${result.refundedMembers === 1 ? "" : "s"}.`
+          : "League closed.",
+      );
+      router.push("/fpl/leagues");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not close the league");
+      setBusy(false);
+      setConfirm(null);
+    }
+  }
+
+  async function handleRemove() {
+    if (!league || !removeTarget) return;
+    setBusy(true);
+    try {
+      const result = await removeFplLeagueMember(league._id, removeTarget._id);
+      toast.success(result.refunded > 0 ? `${removeTarget.teamName} was removed and refunded ${naira(result.refunded)}.` : `${removeTarget.teamName} was removed.`);
+      setMembers(prev => prev.filter(m => m._id !== removeTarget._id));
+      setLeague(prev => (prev ? { ...prev, memberCount: Math.max(0, prev.memberCount - 1) } : prev));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not remove that member");
+    } finally {
+      setBusy(false);
+      setRemoveTarget(null);
+    }
+  }
 
   if (loading) {
     return (
@@ -379,6 +451,93 @@ export default function FplLeagueDetailPage({ params }: { params: Promise<{ leag
         </CardContent>
       </Card>
 
+      {/* Leave / close the league */}
+      {(() => {
+        const isCreator = !!myUserId && myUserId === league.adminId;
+        const paid = !league.isFree && league.entryFee > 0;
+        const started = !!league.started;
+        const leaveNote = !paid
+          ? "You will leave this league."
+          : started
+            ? `This league has started, so your ${naira(league.entryFee)} entry fee will NOT be refunded.`
+            : `This league has not started, so your ${naira(league.entryFee)} entry fee will be refunded.`;
+        return (
+          <Card className="mb-5">
+            <CardContent className="py-4 text-sm">
+              {isCreator ? (
+                paid && started ? (
+                  <p className="text-xs text-muted-foreground">
+                    This paid league has started and its prize pool is in play, so it can&apos;t be closed or have members removed.
+                  </p>
+                ) : confirm === "close" ? (
+                  <div className="space-y-3">
+                    <p className="text-xs text-muted-foreground">
+                      Close this league for everyone?{paid ? ` Every member who paid gets their ${naira(league.entryFee)} back.` : ""} This can&apos;t be undone.
+                    </p>
+                    <div className="flex gap-2">
+                      <button type="button" disabled={busy} onClick={handleClose} className="rounded-xl bg-destructive px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                        {busy ? "Closing…" : paid ? "Yes, close and refund" : "Yes, close league"}
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => setConfirm(null)} className="rounded-xl border border-border px-4 py-2 text-xs font-medium">
+                        Keep league
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs text-muted-foreground">You created this league. You can remove members with the red icon in the table.</p>
+                    <button type="button" onClick={() => setConfirm("close")} className="rounded-xl border border-destructive px-4 py-2 text-xs font-semibold text-destructive hover:bg-destructive/10">
+                      Close league
+                    </button>
+                  </div>
+                )
+              ) : confirm === "leave" ? (
+                <div className="space-y-3">
+                  <p className="text-xs text-muted-foreground">{leaveNote}</p>
+                  <div className="flex gap-2">
+                    <button type="button" disabled={busy} onClick={handleLeave} className="rounded-xl bg-destructive px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                      {busy ? "Leaving…" : "Yes, leave league"}
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => setConfirm(null)} className="rounded-xl border border-border px-4 py-2 text-xs font-medium">
+                      Stay
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-muted-foreground">{paid ? (started ? "This league has started, so leaving it won't refund your entry fee." : "You can leave before the league starts and get your entry fee back.") : "You can leave this league at any time."}</p>
+                  <button type="button" onClick={() => setConfirm("leave")} className="rounded-xl border border-destructive px-4 py-2 text-xs font-semibold text-destructive hover:bg-destructive/10">
+                    Leave league
+                  </button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        );
+      })()}
+
+      {/* Remove-member confirmation */}
+      {removeTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => !busy && setRemoveTarget(null)}>
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-background p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <h3 className="mb-1 text-base font-bold">Remove {removeTarget.teamName}?</h3>
+            <p className="mb-4 text-xs text-muted-foreground">
+              {!league.isFree && league.entryFee > 0
+                ? `They will get their ${naira(league.entryFee)} entry fee back and be told they were removed.`
+                : "They will be removed from the league and told."}
+            </p>
+            <div className="flex gap-2">
+              <button type="button" disabled={busy} onClick={handleRemove} className="flex-1 rounded-xl bg-destructive px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+                {busy ? "Removing…" : "Remove"}
+              </button>
+              <button type="button" disabled={busy} onClick={() => setRemoveTarget(null)} className="flex-1 rounded-xl border border-border px-4 py-2.5 text-sm font-medium">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Standings */}
       {members.length === 0 ? (
         <Card className="border-dashed">
@@ -388,7 +547,13 @@ export default function FplLeagueDetailPage({ params }: { params: Promise<{ leag
           </CardContent>
         </Card>
       ) : league.type === "classic" ? (
-        <ClassicStandings members={members} currentGwId={currentGw?.fplId ?? null} myUserId={myUserId} />
+        <ClassicStandings
+          members={members}
+          currentGwId={currentGw?.fplId ?? null}
+          myUserId={myUserId}
+          canRemove={!!myUserId && myUserId === league.adminId && (league.isFree || !league.started)}
+          onRemove={setRemoveTarget}
+        />
       ) : (
         <H2HStandings members={members} results={h2hResults} gwId={currentGw?.fplId ?? null} />
       )}

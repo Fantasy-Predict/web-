@@ -140,7 +140,8 @@ export default function FplDashboardPage() {
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Overall Rank</p>
                 <p className="mt-2 text-3xl font-bold tabular-nums">{formatRank(team.liveOverallRank ?? team.overallRank)}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Among Fantasy Predict players
+                  Among {team.totalTeams ? `${team.totalTeams.toLocaleString()} ` : ""}Fantasy Predict players ·{" "}
+                  <Link href="/fpl/leaderboard" className="underline">See leaderboard</Link>
                   {team.fplOfficialRank ? <> · Official FPL: {team.fplOfficialRank.toLocaleString()}</> : null}
                 </p>
               </div>

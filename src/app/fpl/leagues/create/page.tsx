@@ -108,6 +108,11 @@ export default function FplCreateLeaguePage() {
       <Card className="mx-auto max-w-md">
         <CardContent className="py-8">
           <form className="grid gap-6" onSubmit={submit}>
+            <p className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
+              This league lives on Fantasy Predict only. Friends join with the league code from here, and it is
+              scored from the official FPL points once each gameweek ends. It will not appear on the official FPL website.
+            </p>
+
             {/* League name */}
             <div className="grid gap-2">
               <Label htmlFor="name">League name</Label>

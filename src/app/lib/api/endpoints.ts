@@ -1249,6 +1249,8 @@ export type FplTeam = {
   gwHits?: number;
   overallRank: number | null;
   liveOverallRank?: number | null;
+  /** How many Fantasy Predict teams the overall rank is out of. */
+  totalTeams?: number;
   season: string;
   freeTransfers: number;
   players: number[];
@@ -1354,6 +1356,8 @@ export type FplLeague = {
   maxMembers: number | null;
   prizeDistribution: FplPrizeSlot[];
   totalPrizePool: number;
+  /** true once the league's first gameweek has been scored (paid leagues: no more refunds). */
+  started?: boolean;
 };
 
 export type FplLeaguePreview = {
@@ -1377,7 +1381,7 @@ export type FplChallenge = {
   opponentTeamName: string | null;
   startGwId: number;
   endGwId: number;
-  status: "pending" | "accepted" | "declined" | "resolved" | "expired";
+  status: "pending" | "accepted" | "declined" | "resolved" | "expired" | "cancelled";
   challengerPoints: number | null;
   opponentPoints: number | null;
   winnerId: string | null;
@@ -1525,6 +1529,33 @@ export async function getFplFixtures(gwId: number): Promise<FplFixture[]> {
 
 export type FplPriceChangesResponse = { risers: FplPlayer[]; fallers: FplPlayer[] };
 
+export type FplLeaderboardEntry = {
+  rank: number;
+  teamName: string;
+  managerName: string;
+  gwPoints: number;
+  totalPoints: number;
+  isMe: boolean;
+};
+
+export type FplLeaderboard = {
+  gameweek: { id: number; name: string; live: boolean } | null;
+  totalTeams: number;
+  myRank: number | null;
+  entries: FplLeaderboardEntry[];
+};
+
+export async function getFplLeaderboard(): Promise<FplLeaderboard> {
+  const res = await apiFetch<FplLeaderboard | { data?: FplLeaderboard }>("/v1/fpl/team/leaderboard", { unwrap: false });
+  const d = (res as { data?: FplLeaderboard })?.data ?? (res as FplLeaderboard);
+  return {
+    gameweek: d?.gameweek ?? null,
+    totalTeams: d?.totalTeams ?? 0,
+    myRank: d?.myRank ?? null,
+    entries: d?.entries ?? [],
+  };
+}
+
 export async function getFplPriceChanges(limit = 30): Promise<FplPriceChangesResponse> {
   const res = await apiFetch<FplPriceChangesResponse | { data?: FplPriceChangesResponse }>(
     `/v1/fpl/price-changes?limit=${limit}`,
@@ -1622,6 +1653,18 @@ export async function getFplLeagueStandings(leagueId: string): Promise<{ league:
   return { league, members };
 }
 
+export async function leaveFplLeague(leagueId: string): Promise<{ left: boolean; refunded: number; started: boolean }> {
+  return apiFetch(`/v1/fpl/leagues/${leagueId}/leave`, { method: "DELETE" });
+}
+
+export async function removeFplLeagueMember(leagueId: string, memberId: string): Promise<{ removed: boolean; refunded: number }> {
+  return apiFetch(`/v1/fpl/leagues/${leagueId}/members/${memberId}`, { method: "DELETE" });
+}
+
+export async function closeFplLeague(leagueId: string): Promise<{ closed: boolean; refundedMembers: number; refundTotal: number }> {
+  return apiFetch(`/v1/fpl/leagues/${leagueId}`, { method: "DELETE" });
+}
+
 export async function getFplH2HResults(leagueId: string, gwId?: number): Promise<FplH2HResult[]> {
   const qs = gwId ? `?gwId=${gwId}` : "";
   const res = await apiFetch<FplH2HResult[] | { data?: FplH2HResult[] }>(`/v1/fpl/leagues/${leagueId}/h2h${qs}`, { unwrap: false });
@@ -1637,6 +1680,10 @@ export async function sendFplChallenge(payload: { opponentId: string; startGwId:
 
 export async function respondToFplChallenge(challengeId: string, action: "accepted" | "declined"): Promise<FplChallenge> {
   return apiFetch(`/v1/fpl/challenges/${challengeId}/respond`, { method: "PATCH", body: { action } });
+}
+
+export async function cancelFplChallenge(challengeId: string): Promise<{ status: string; refunded: number }> {
+  return apiFetch(`/v1/fpl/challenges/${challengeId}/cancel`, { method: "PATCH" });
 }
 
 export async function getMyFplChallenges(): Promise<FplChallenge[]> {

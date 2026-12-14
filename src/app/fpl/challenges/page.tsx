@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   getMyFplChallenges,
   respondToFplChallenge,
+  cancelFplChallenge,
   getFplCurrentGameweek,
   getMyProfile,
   type FplChallenge,
@@ -23,6 +24,7 @@ const STATUS_CONFIG = {
   declined: { label: "Declined", icon: XCircle, color: "text-destructive" },
   resolved: { label: "Finished", icon: Trophy, color: "text-gold" },
   expired: { label: "Expired", icon: Timer, color: "text-muted-foreground" },
+  cancelled: { label: "Cancelled", icon: XCircle, color: "text-muted-foreground" },
 } as const;
 
 const naira = (value: number) => `₦${value.toLocaleString("en-NG")}`;
@@ -31,15 +33,18 @@ function ChallengeCard({
   challenge,
   myUserId,
   onRespond,
+  onCancel,
 }: {
   challenge: FplChallenge;
   myUserId: string | null;
   onRespond: (id: string, action: "accepted" | "declined") => Promise<void>;
+  onCancel: (id: string) => Promise<void>;
 }) {
   const isChallenger = challenge.challengerId === myUserId;
   const cfg = STATUS_CONFIG[challenge.status];
   const StatusIcon = cfg.icon;
   const [responding, setResponding] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const wager = challenge.wager ?? 0;
 
   const myTeamName = isChallenger ? challenge.challengerTeamName : (challenge.opponentTeamName ?? "—");
@@ -156,6 +161,33 @@ function ChallengeCard({
           Unanswered challenges expire after 48 hours{wager > 0 ? " and the wager is refunded" : ""}.
         </p>
       )}
+      {isChallenger && challenge.status === "pending" && (
+        confirmCancel ? (
+          <div className="mt-2 flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="flex-1 border-destructive text-xs text-destructive"
+              disabled={responding}
+              onClick={async () => {
+                setResponding(true);
+                await onCancel(challenge._id);
+                setResponding(false);
+                setConfirmCancel(false);
+              }}
+            >
+              {responding ? "Cancelling…" : wager > 0 ? `Yes, cancel and refund ${naira(wager)}` : "Yes, cancel"}
+            </Button>
+            <Button size="sm" variant="outline" className="text-xs" disabled={responding} onClick={() => setConfirmCancel(false)}>
+              Keep it
+            </Button>
+          </div>
+        ) : (
+          <Button size="sm" variant="outline" className="mt-2 w-full text-xs" onClick={() => setConfirmCancel(true)}>
+            Cancel challenge
+          </Button>
+        )
+      )}
 
       {/* Incoming pending challenge — show accept/decline */}
       {!isChallenger && challenge.status === "pending" && (
@@ -206,6 +238,11 @@ function ChallengeCard({
       {challenge.status === "expired" && wager > 0 && isChallenger && (
         <p className="mt-2 text-center text-xs text-muted-foreground">No answer in 48 hours — your wager was refunded.</p>
       )}
+      {challenge.status === "cancelled" && (
+        <p className="mt-2 text-center text-xs text-muted-foreground">
+          {isChallenger ? `You cancelled this challenge.${wager > 0 ? " Your wager was refunded." : ""}` : "The sender cancelled this challenge."}
+        </p>
+      )}
       {challenge.status === "declined" && wager > 0 && isChallenger && (
         <p className="mt-2 text-center text-xs text-muted-foreground">Declined — your wager was refunded.</p>
       )}
@@ -229,6 +266,20 @@ export default function FplChallengesPage() {
       toast.error(err instanceof Error ? err.message : "Failed to load challenges");
     }).finally(() => setLoading(false));
   }, []);
+
+  async function handleCancel(id: string) {
+    try {
+      const result = await cancelFplChallenge(id);
+      toast.success(result.refunded > 0 ? `Challenge cancelled. Your ${naira(result.refunded)} wager was refunded.` : "Challenge cancelled");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not cancel the challenge");
+    }
+    try {
+      setChallenges(await getMyFplChallenges());
+    } catch {
+      /* keep the list we have */
+    }
+  }
 
   async function handleRespond(id: string, action: "accepted" | "declined") {
     try {
@@ -317,6 +368,7 @@ export default function FplChallengesPage() {
               challenge={c}
               myUserId={myUserId}
               onRespond={handleRespond}
+              onCancel={handleCancel}
             />
           ))}
         </div>
