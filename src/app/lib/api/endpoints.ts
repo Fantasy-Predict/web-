@@ -659,6 +659,15 @@ type TransactionDoc = {
   date?: string;
 };
 
+// Wallet history line names. The backend records what each movement was for in meta.action
+// (e.g. "Pool Challenge Winnings"); show it, so winnings don't appear as a plain "Deposit".
+function transactionLabel(action: unknown): string | undefined {
+  if (typeof action !== "string" || !action.trim()) return undefined;
+  if (action === "Pool Entry") return "Pool entry";
+  if (action === "Pool Refund") return "Pool refund";
+  return action.trim();
+}
+
 export async function getTransactions(): Promise<Transaction[]> {
   const res = await apiFetch<TransactionDoc[] | { docs?: TransactionDoc[] }>("/v1/transactions", {
 
@@ -672,7 +681,7 @@ export async function getTransactions(): Promise<Transaction[]> {
         : tx.type === "credit" || tx.type === "Deposit"
           ? "Deposit"
           : tx.type ?? "Deposit",
-    label: tx.meta?.action === "Pool Entry" ? "Pool entry" : tx.meta?.action === "Pool Refund" ? "Pool refund" : undefined,
+    label: transactionLabel(tx.meta?.action),
     amount: tx.amount ?? 0,
     status:
       tx.status === "success" || tx.status === "completed" || tx.status === "successful"

@@ -920,6 +920,9 @@ export default function PoolDetailPage() {
             <p className="mt-1 text-xs text-muted-foreground">
               Whoever scores more prediction points on the challenge's matchdays wins. 90% goes to the winner, 10% platform fee.
             </p>
+            <p className="mt-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400">
+              Only predictions made inside this pool count. Picks made on Quick Predict don&apos;t, so both of you should predict from this pool&apos;s Predict page (or copy your quick picks into the pool before kickoff).
+            </p>
           </div>
           <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
             <div>
