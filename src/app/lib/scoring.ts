@@ -23,13 +23,13 @@ export type ScoringResult = {
  * 
  * Points System:
  * - Exact score: 5 points
- * - Close: 3 points. From 16 Dec 2026 (matches before that used the same goal difference): the right
+ * - Close: 3 points. From 15 Dec 2026 (matches before that used the same goal difference): the right
  *   winner, with ONE team's goals exactly right and the other team's goals exactly one off. Draws are never close.
  * - Correct outcome: 2 points (matches the server, which is what actually awards points)
  * - Wrong: 0 points
  */
-// 00:00 Nigerian time (WAT) on 16 Dec 2026 — same date as the server (CLOSE_RULE_START).
-const CLOSE_RULE_STARTS_AT = new Date("2026-12-15T23:00:00.000Z").getTime();
+// 13:50 Nigerian time (WAT) on 15 Dec 2026 — same moment as the server (CLOSE_RULE_START).
+const CLOSE_RULE_STARTS_AT = new Date("2026-12-15T12:50:54.000Z").getTime();
 
 export function calculatePoints(
   prediction: Prediction,
