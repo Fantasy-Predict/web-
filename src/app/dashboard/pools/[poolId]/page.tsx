@@ -844,8 +844,9 @@ export default function PoolDetailPage() {
                 (correct score and outcome).
               </li>
               <li>
-                <span className="font-semibold text-foreground">Close (goal margin):</span> 3 points
-                (correct margin, e.g., predicted 2-1, actual 3-2).
+                <span className="font-semibold text-foreground">Close score:</span> 3 points
+                (right winner, with one team&apos;s goals exactly right and the other one goal off,
+                e.g., actual 2-1: 2-0 and 3-1 are close; 3-2 and 1-0 are not).
               </li>
               <li>
                 <span className="font-semibold text-foreground">Correct outcome:</span> 2 points

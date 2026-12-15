@@ -24,7 +24,7 @@ function formatKickoff(iso: string): string {
 
 function scoringFromPoints(points: number): ScoringResult {
   if (points === 5) return { points: 5, label: "Exact", description: "Perfect prediction! Exact score matched." };
-  if (points === 3) return { points: 3, label: "Close", description: "Correct goal margin." };
+  if (points === 3) return { points: 3, label: "Close", description: "Close score: right winner, one team's goals exact and the other one goal off." };
   if (points >= 1) return { points, label: "Correct", description: "Correct outcome (win/draw/loss)." };
   return { points: 0, label: "Wrong", description: "Incorrect prediction." };
 }

@@ -255,7 +255,7 @@ export default function TermsClient() {
                 </p>
                 <ul className="list-disc pl-5 space-y-1.5">
                   <li><strong className="text-foreground">Exact score:</strong> 5 points</li>
-                  <li><strong className="text-foreground">Close (correct goal margin):</strong> 3 points</li>
+                  <li><strong className="text-foreground">Close score:</strong> 3 points. You picked the right winner (home or away), one team&apos;s goals are exactly right, and the other team&apos;s goals are exactly one off. A draw can never be a Close score. For a real 2-1: 2-0 and 3-1 are Close; 3-2 and 1-0 are Correct outcome only. This applies to matches from 16 December 2026; earlier matches were scored on goal difference.</li>
                   <li><strong className="text-foreground">Correct outcome:</strong> 2 points</li>
                   <li><strong className="text-foreground">Wrong:</strong> 0 points</li>
                 </ul>

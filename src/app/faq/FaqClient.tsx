@@ -115,11 +115,11 @@ const FAQ_CATEGORIES = [
     questions: [
       {
         q: "How are points calculated?",
-        a: "Points are awarded based on prediction accuracy: Exact score → 5 points | Close (correct goal margin) → 3 points | Correct outcome → 2 points | Wrong → 0 points.",
+        a: "Points are awarded based on prediction accuracy: Exact score → 5 points | Close score → 3 points | Correct outcome → 2 points | Wrong → 0 points.",
       },
       {
         q: "What is considered a 'Close' prediction?",
-        a: "A 'Close' prediction means you predicted the correct goal margin (for example, predicting 2-1 when the actual score is 3-2, or 1-0 when the actual score is 2-1).",
+        a: "A 'Close' prediction means you picked the right winner, one team's goals are exactly right, and the other team's goals are exactly one off. For example, if Arsenal beat Chelsea 2-1: 2-1 is Exact (5), 2-0 and 3-1 are Close (3), 3-2, 1-0 and 3-0 are Correct outcome (2), and 1-1 or 0-2 are Wrong (0). A draw can only score Exact (5) or Correct outcome (2). This rule applies to matches from 16 December 2026; earlier matches were scored on goal difference.",
       },
       {
         q: "Where can I view my ranking?",

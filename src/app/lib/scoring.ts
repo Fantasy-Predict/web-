@@ -23,13 +23,18 @@ export type ScoringResult = {
  * 
  * Points System:
  * - Exact score: 5 points
- * - Close (goal margin): 3 points
+ * - Close: 3 points. From 16 Dec 2026 (matches before that used the same goal difference): the right
+ *   winner, with ONE team's goals exactly right and the other team's goals exactly one off. Draws are never close.
  * - Correct outcome: 2 points (matches the server, which is what actually awards points)
  * - Wrong: 0 points
  */
+// 00:00 Nigerian time (WAT) on 16 Dec 2026 — same date as the server (CLOSE_RULE_START).
+const CLOSE_RULE_STARTS_AT = new Date("2026-12-15T23:00:00.000Z").getTime();
+
 export function calculatePoints(
   prediction: Prediction,
-  actual: ActualResult
+  actual: ActualResult,
+  kickoff?: Date | string | null
 ): ScoringResult {
   // 1. Check Exact Score
   if (
@@ -43,16 +48,23 @@ export function calculatePoints(
     };
   }
 
-  // 2. Check Goal Margin (Close)
-  // Same rule as the server: the goal difference must match exactly (2-1 and 3-2 are both +1).
-  const predictedMargin = prediction.homeScore - prediction.awayScore;
-  const actualMargin = actual.homeScore - actual.awayScore;
+  // 2. Check Close. Same rule as the server.
+  const useNewRule = !kickoff || new Date(kickoff).getTime() >= CLOSE_RULE_STARTS_AT;
+  const sameWinner =
+    (prediction.homeScore > prediction.awayScore && actual.homeScore > actual.awayScore) ||
+    (prediction.homeScore < prediction.awayScore && actual.homeScore < actual.awayScore);
+  const isClose = useNewRule
+    ? sameWinner &&
+      Math.abs(prediction.homeScore - actual.homeScore) + Math.abs(prediction.awayScore - actual.awayScore) === 1
+    : prediction.homeScore - prediction.awayScore === actual.homeScore - actual.awayScore;
 
-  if (predictedMargin === actualMargin) {
+  if (isClose) {
     return {
       points: 3,
       label: "Close",
-      description: `Correct goal margin (${Math.abs(actualMargin)} goal difference).`,
+      description: useNewRule
+        ? "Close score: right winner, one team's goals exact and the other one goal off."
+        : "Correct goal difference.",
     };
   }
 
