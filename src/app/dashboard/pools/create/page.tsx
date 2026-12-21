@@ -145,8 +145,8 @@ export default function CreatePoolPage() {
         return;
       }
     }
-    // Monetized pools: validate custom prize split (weekly pools pay each matchday's winner instead)
-    if (parsed.data.poolType === "monetized" && duration !== "weekly") {
+    // Monetized pools: validate custom prize split (weekly pools apply it to each matchday)
+    if (parsed.data.poolType === "monetized") {
       const activeSlots = prizeSlots.filter(s => s.percentage > 0);
       if (activeSlots.length === 0) {
         toast.error("Set at least one prize position");
@@ -177,7 +177,7 @@ export default function CreatePoolPage() {
         },
         poolType: duration,
         ...(duration === "fixed" ? { matchdayCount: Number(matchdayCount) } : {}),
-        ...(isMonetized && duration !== "weekly"
+        ...(isMonetized
           ? { prizeDistribution: prizeSlots.filter(s => s.percentage > 0) }
           : {}),
       });
@@ -444,7 +444,7 @@ export default function CreatePoolPage() {
 
             {/* Prize distribution — monetized pools set custom per-position splits,
                 capped at 90% total since the platform takes 10%. */}
-            {isMonetized && duration !== "weekly" && (
+            {isMonetized && (
               <div className="grid gap-3 rounded-xl border border-gold/20 bg-gold/5 p-4">
                 <div className="flex items-center justify-between">
                   <Label className="text-sm font-medium">Prize distribution</Label>
@@ -453,7 +453,7 @@ export default function CreatePoolPage() {
                   </span>
                 </div>
                 <p className="-mt-1 text-xs text-muted-foreground">
-                  Set the percentage each finishing position gets. You decide how to split the 90% winners' pool between your members.
+                  Set the percentage each finishing position gets. You decide how to split the 90% winners' pool between your members. In a weekly pool this split applies to each matchday's share.
                 </p>
                 {prizeSlots.map((slot, idx) => (
                   <div key={idx} className="flex items-center gap-2">
