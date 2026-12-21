@@ -595,17 +595,6 @@ export async function getPoolMemberLeaderboard(poolId: string): Promise<PoolMemb
   };
 }
 
-// Copy the user's quick predictions into a pool (upcoming matches only; never overwrites).
-export async function copyQuickPredictionsToPool(
-  poolId: string,
-): Promise<{ copied: number; skipped: number }> {
-  const res = await apiFetch<{ copied?: number; skipped?: number }>("/v1/predictions/copy-to-pool", {
-    method: "POST",
-    body: { pool: poolId },
-  });
-  return { copied: res?.copied ?? 0, skipped: res?.skipped ?? 0 };
-}
-
 // ============================================================
 // Wallets / Payments / Withdrawals / Transactions
 // ============================================================
@@ -756,6 +745,9 @@ export type PoolDoc = {
   code?: string;
   prizeDistribution?: { position: number; percentage: number }[];
   settled?: boolean;
+  poolType?: "season" | "weekly" | "fixed";
+  startMatchday?: number | null;
+  endMatchday?: number | null;
 };
 
 export function normalizePool(pool: PoolDoc | Pool, opts?: { mine?: boolean }): Pool {
@@ -810,6 +802,9 @@ export function normalizePool(pool: PoolDoc | Pool, opts?: { mine?: boolean }): 
     inviteCode: p.config?.code,
     prizeDistribution: (p as PoolDoc).prizeDistribution,
     settled: (p as PoolDoc).settled,
+    duration: (p as PoolDoc).poolType ?? "season",
+    startMatchday: (p as PoolDoc).startMatchday ?? null,
+    endMatchday: (p as PoolDoc).endMatchday ?? null,
   };
 }
 
@@ -872,6 +867,11 @@ export type CreatePoolPayload = {
   competition?: string;
   maxMembers?: number;
   config: { amount: number; paid: boolean };
+  prizeDistribution?: { position: number; percentage: number }[];
+  /** season (default) | weekly | fixed */
+  poolType?: "season" | "weekly" | "fixed";
+  /** Fixed pools only: how many matchdays it runs. */
+  matchdayCount?: number;
 };
 
 export async function createPool(payload: CreatePoolPayload): Promise<{ _id?: string; id?: string }> {

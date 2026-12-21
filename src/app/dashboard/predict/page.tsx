@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "../../../components/ui/select";
 import type { Match } from "../../lib/mock-data";
-import { copyQuickPredictionsToPool, createPrediction, getMatches, getMatchScores, getPool, getUserCompetitions, type UserCompetition } from "../../lib/api/endpoints";
+import { createPrediction, getMatches, getMatchScores, getPool, getUserCompetitions, type UserCompetition } from "../../lib/api/endpoints";
 import { getOutcomeFromScore } from "../../lib/scoring";
 import { notifyPrediction } from "../../lib/notifications";
 
@@ -72,7 +72,6 @@ function PredictContent() {
   const [competitions, setCompetitions] = useState<UserCompetition[]>([]);
   const [selectedCompetition, setSelectedCompetition] = useState<string>("");
   const [poolInfo, setPoolInfo] = useState<{ name: string; competitionId?: string } | null>(null);
-  const [copying, setCopying] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   const compNameMap = useRef<Map<string, string>>(new Map());
@@ -108,31 +107,6 @@ function PredictContent() {
     load();
     return () => { active = false; };
   }, [poolId]);
-
-  async function handleCopyFromQuick() {
-    if (!poolId) return;
-    setCopying(true);
-    try {
-      const { copied, skipped } = await copyQuickPredictionsToPool(poolId);
-      if (copied > 0) {
-        toast.success(
-          `Copied ${copied} quick prediction${copied === 1 ? "" : "s"} into this pool` +
-            (skipped > 0 ? ` (${skipped} already had a pick here)` : ""),
-        );
-        setReloadKey((k) => k + 1);
-      } else {
-        toast.info(
-          skipped > 0
-            ? "Nothing to copy — you already have picks in this pool for those matches."
-            : "You have no quick predictions for upcoming matches to copy.",
-        );
-      }
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to copy predictions");
-    } finally {
-      setCopying(false);
-    }
-  }
 
   useEffect(() => {
     let active = true;
@@ -280,7 +254,6 @@ function PredictContent() {
             match: match.id,
             competition: match.competition,
             outcome: `${pick.home}-${pick.away}`,
-            pool: poolId,
           });
         }),
       );
@@ -332,42 +305,20 @@ function PredictContent() {
         </div>
       )}
 
-      {poolId && (
-        <Card className="mb-6 border-gold/30 bg-gold/5 p-5 shadow-[var(--shadow-card)]">
-          <p className="text-sm font-semibold">
-            Predicting in {poolInfo?.name ? `"${poolInfo.name}"` : "this pool"}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            These picks count only in this pool. They are separate from your quick predictions and
-            from your other pools.
-          </p>
-          <Button
-            className="mt-3"
-            size="sm"
-            variant="outline"
-            onClick={handleCopyFromQuick}
-            disabled={copying}
-          >
-            {copying ? "Copying…" : "Copy my quick predictions"}
-          </Button>
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            Copies your quick picks for upcoming matches into this pool. Picks you already made here are kept.
-          </p>
-        </Card>
-      )}
-
-      {!poolId && (
-        <Card className="mb-6 border-primary/30 bg-primary/5 p-5 shadow-[var(--shadow-card)]">
-          <p className="text-sm font-semibold">Quick predictions</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            These count towards the global leaderboards only. To compete in a pool, make your
-            predictions from inside that pool — pool predictions are kept separate.
-          </p>
+      <Card className="mb-6 border-primary/30 bg-primary/5 p-5 shadow-[var(--shadow-card)]">
+        <p className="text-sm font-semibold">
+          {poolId ? `Predicting for ${poolInfo?.name ? `"${poolInfo.name}"` : "this pool"}` : "One prediction, counted everywhere"}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          You predict each match once. The same pick counts on the leaderboards and in every pool you
+          are in, so you never have to predict the same game twice.
+        </p>
+        {!poolId && (
           <Button asChild className="mt-3" size="sm" variant="outline">
             <Link href="/dashboard/pools">Browse pools</Link>
           </Button>
-        </Card>
-      )}
+        )}
+      </Card>
 
       <Card className="gap-0 p-5 shadow-[var(--shadow-card)]">
         <div className="flex items-center justify-between text-sm">

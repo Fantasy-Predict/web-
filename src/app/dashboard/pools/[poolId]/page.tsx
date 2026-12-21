@@ -12,6 +12,7 @@ import { Avatar, AvatarFallback } from "../../../../components/ui/avatar";
 import { StatCard } from "../../../../components/app/card";
 import { Sheet, SheetContent, SheetTitle } from "../../../../components/ui/sheet";
 import { formatNaira, type Pool } from "../../../lib/mock-data";
+import { poolScheduleLabel } from "../../../lib/pool-schedule";
 import { getPool, getPoolMembers, getProfile, joinPool, updatePoolMemberStatus, getPoolMemberLeaderboard, getPoolChallenges, sendPoolChallenge, getNextMatchday, respondToPoolChallenge, leavePool, removePoolMember, closePool, type PoolMember, type PoolMemberBoardRow, type PoolChallenge, type NextMatchday } from "../../../lib/api/endpoints";
 import { UserMinus } from "lucide-react";
 import { DeltaChip } from "../../../../components/app/delta-chip";
@@ -79,7 +80,7 @@ export default function PoolDetailPage() {
         setMembers(poolMembers ?? []);
         setCurrentUserId(profile?._id ?? null);
 
-        // Standings inside THIS pool: only predictions made in the pool count.
+        // Standings inside THIS pool: your shared picks on this pool's matches, from when you joined.
         try {
           const lb = await getPoolMemberLeaderboard(poolId);
           if (active) setLeaderboard(lb.board ?? []);
@@ -290,7 +291,11 @@ export default function PoolDetailPage() {
   return (
     <AppShell
       title={pool.name}
-      description={`${pool.competition} · ${pool.privacy === "private" ? "Private pool" : "Public pool"}`}
+      description={[
+        pool.competition,
+        pool.privacy === "private" ? "Private pool" : "Public pool",
+        poolScheduleLabel(pool),
+      ].filter(Boolean).join(" · ")}
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Badge
@@ -449,7 +454,9 @@ export default function PoolDetailPage() {
                 </div>
               ) : (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  The prize pool is distributed among winners based on the pool&apos;s prize distribution rules.
+                  {pool.duration === "weekly"
+                    ? "Weekly pool: the top scorer of each matchday is paid that matchday's equal share of the prize pool. Ties split it."
+                    : "The prize pool is distributed among winners based on the pool's prize distribution rules."}
                 </p>
               )}
             </div>
@@ -922,7 +929,7 @@ export default function PoolDetailPage() {
               Whoever scores more prediction points on the challenge's matchdays wins. 90% goes to the winner, 10% platform fee.
             </p>
             <p className="mt-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400">
-              Only predictions made inside this pool count. Picks made on Quick Predict don&apos;t, so both of you should predict from this pool&apos;s Predict page (or copy your quick picks into the pool before kickoff).
+              You predict each match once, and the same pick counts here and everywhere else. Both of you only need to make your predictions before kickoff; no separate pool predictions are needed.
             </p>
           </div>
           <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">

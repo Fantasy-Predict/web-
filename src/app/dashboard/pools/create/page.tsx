@@ -30,7 +30,6 @@ const schema = z.object({
   entryFee: z.coerce.number().optional(),
   maxPlayers: z.coerce.number().min(2, "At least 2 players").max(1000),
   privacy: z.string().min(1),
-  startDate: z.string().min(1, "Choose a season start date"),
   poolFor: z.string().min(1, "Select who the pool is for"),
   prizeType: z.string().min(1, "Select prize type"),
   introduction: z.string().max(1000, "Introduction must be under 1000 characters").optional(),
@@ -68,7 +67,6 @@ export default function CreatePoolPage() {
     entryFee: "",
     maxPlayers: "20",
     privacy: "private",
-    startDate: "",
     poolFor: "",
     prizeType: "fun",
     introduction: "",
@@ -77,6 +75,10 @@ export default function CreatePoolPage() {
     { position: 1, percentage: 60 },
     { position: 2, percentage: 30 },
   ]);
+  // How long the pool runs (same idea as Fantasy XI leagues): the whole season, a payout every
+  // matchday, or a fixed run of matchdays.
+  const [duration, setDuration] = useState<"season" | "weekly" | "fixed">("season");
+  const [matchdayCount, setMatchdayCount] = useState("3");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [invite, setInvite] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -136,8 +138,15 @@ export default function CreatePoolPage() {
       setErrors(next);
       return;
     }
-    // Monetized pools: validate custom prize split
-    if (parsed.data.poolType === "monetized") {
+    if (duration === "fixed") {
+      const n = Number(matchdayCount);
+      if (!Number.isInteger(n) || n < 1 || n > 38) {
+        setErrors({ duration: "Enter how many matchdays the pool runs (1 to 38)" });
+        return;
+      }
+    }
+    // Monetized pools: validate custom prize split (weekly pools pay each matchday's winner instead)
+    if (parsed.data.poolType === "monetized" && duration !== "weekly") {
       const activeSlots = prizeSlots.filter(s => s.percentage > 0);
       if (activeSlots.length === 0) {
         toast.error("Set at least one prize position");
@@ -166,10 +175,12 @@ export default function CreatePoolPage() {
           amount: isMonetized ? data.entryFee ?? 0 : 0,
           paid: isMonetized,
         },
-        ...(isMonetized
+        poolType: duration,
+        ...(duration === "fixed" ? { matchdayCount: Number(matchdayCount) } : {}),
+        ...(isMonetized && duration !== "weekly"
           ? { prizeDistribution: prizeSlots.filter(s => s.percentage > 0) }
           : {}),
-      } as any);
+      });
       toast.success("Pool created");
       router.push("/dashboard/pools");
     } catch (error) {
@@ -230,6 +241,68 @@ export default function CreatePoolPage() {
                   {values.poolType === "free" 
                     ? "Free pools have no entry fees. Perfect for playing with friends." 
                     : "Monetized pools have entry fees. The platform takes 10% and the remaining 90% goes to winners."}
+                </p>
+              </div>
+            </Field>
+
+            {/* How long the pool runs */}
+            <Field label="How long does the pool run?" error={errors.duration}>
+              <div className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {([
+                    ["season", "Full season", "One table for the whole season."],
+                    ["weekly", "Weekly", "The top scorer of each matchday wins that matchday's share."],
+                    ["fixed", "Fixed length", "A set number of matchdays, then it ends."],
+                  ] as const).map(([key, title, text]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setDuration(key)}
+                      className={cn(
+                        "flex flex-col rounded-xl border p-3 text-left transition-all",
+                        duration === key ? "border-primary bg-primary/10" : "border-border bg-background hover:bg-accent",
+                      )}
+                    >
+                      <span className={cn("text-sm font-semibold", duration === key && "text-primary")}>{title}</span>
+                      <span className="mt-1 text-[11px] leading-snug text-muted-foreground">{text}</span>
+                    </button>
+                  ))}
+                </div>
+                {duration === "fixed" && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {["1", "2", "3"].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setMatchdayCount(n)}
+                        className={cn(
+                          "rounded-lg border px-3 py-1.5 text-xs font-semibold",
+                          matchdayCount === n ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-accent",
+                        )}
+                      >
+                        {n} {n === "1" ? "matchday" : "matchdays"}
+                      </button>
+                    ))}
+                    <Input
+                      inputMode="numeric"
+                      value={matchdayCount}
+                      onChange={(e) => setMatchdayCount(e.target.value.replace(/\D/g, ""))}
+                      className="w-24"
+                      aria-label="Number of matchdays"
+                    />
+                    <span className="text-xs text-muted-foreground">matchdays (you choose)</span>
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  {duration === "season"
+                    ? "Every prediction made in the pool counts for the whole season."
+                    : "It starts at the next matchday that has not kicked off yet. Only predictions for its matchdays count, and members cannot predict outside them."}
+                  {duration === "weekly" && isMonetized
+                    ? " The prize pool is shared equally across the matchdays: the top scorer of each matchday is paid straight away (ties split it)."
+                    : ""}
+                  {duration === "fixed" && isMonetized
+                    ? " The winners are paid by your prize split once the last matchday is scored."
+                    : ""}
                 </p>
               </div>
             </Field>
@@ -371,7 +444,7 @@ export default function CreatePoolPage() {
 
             {/* Prize distribution — monetized pools set custom per-position splits,
                 capped at 90% total since the platform takes 10%. */}
-            {isMonetized && (
+            {isMonetized && duration !== "weekly" && (
               <div className="grid gap-3 rounded-xl border border-gold/20 bg-gold/5 p-4">
                 <div className="flex items-center justify-between">
                   <Label className="text-sm font-medium">Prize distribution</Label>
@@ -424,12 +497,7 @@ export default function CreatePoolPage() {
               </div>
             )}
 
-            {/* Season start date */}
-            <Field label="Season start date" error={errors.startDate}>
-              <Input type="date" value={values.startDate} onChange={(e) => set("startDate", e.target.value)} className="w-full" />
-            </Field>
-
-            <Button type="submit" size="lg" disabled={loading || !values.name || !values.competition || !values.poolFor || !values.startDate} className="w-full sm:w-auto">
+            <Button type="submit" size="lg" disabled={loading || !values.name || !values.competition || !values.poolFor} className="w-full sm:w-auto">
               {loading ? "Creating pool…" : "Create pool"}
             </Button>
           </form>

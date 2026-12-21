@@ -42,6 +42,10 @@ export type Pool = {
   inviteCode?: string;
   prizeDistribution?: { position: number; percentage: number }[];
   settled?: boolean;
+  /** How long the pool runs. Missing = season (every pick counts all season). */
+  duration?: "season" | "weekly" | "fixed";
+  startMatchday?: number | null;
+  endMatchday?: number | null;
 };
 
 export type LeaderboardRow = {
