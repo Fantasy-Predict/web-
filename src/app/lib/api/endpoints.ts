@@ -680,8 +680,8 @@ export async function getTransactions(): Promise<Transaction[]> {
     status:
       tx.status === "success" || tx.status === "completed" || tx.status === "successful"
         ? "successful"
-        : tx.status === "pending"
-          ? "pending"
+        : tx.status === "pending" || tx.status === "rejected"
+          ? tx.status
           : "failed",
     date: formatTxDate(tx.createdAt ?? tx.dateInitiated ?? tx.date ?? ""),
   }));
