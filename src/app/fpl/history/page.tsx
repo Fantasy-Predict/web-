@@ -15,8 +15,8 @@ import { cn } from "@/app/lib/utils";
 
 type HistoryEntry = {
   gwId: number;
-  points: number;
-  totalPoints: number;
+  points: number | null;
+  totalPoints: number | null;
   rank: number;
 };
 
@@ -42,11 +42,9 @@ export default function FplHistoryPage() {
 
   const gwMap = new Map(gameweeks.map(g => [g.fplId, g]));
 
-  // A gameweek in progress has `points: null` on its history row until the
-  // finalize job writes the real score. We only roll those into the summary
-  // stats once they've been finalized — otherwise the Avg becomes NaN and
-  // "Best GW" wrongly picks the live row with an em-dash value.
-  const finalized = history.filter(h => typeof h.points === "number");
+  // A gameweek without a final score (still being played) has `points: null` and
+  // is kept out of the summary figures.
+  const finalized = history.filter((h): h is HistoryEntry & { points: number } => typeof h.points === "number");
   const latestFinalized = finalized.at(-1) ?? null;
   const totalPoints = latestFinalized?.totalPoints ?? 0;
   const bestGw = finalized.length > 0 ? finalized.reduce((a, b) => a.points >= b.points ? a : b) : null;
@@ -132,7 +130,7 @@ export default function FplHistoryPage() {
             <tbody>
               {[...history].reverse().map((h, i, arr) => {
                 const prev = arr[i + 1];
-                const rankDelta = prev ? prev.rank - h.rank : null; // positive = improved
+                const rankDelta = prev && prev.rank > 0 && h.rank > 0 ? prev.rank - h.rank : null; // positive = improved
                 const gw = gwMap.get(h.gwId);
                 const isBest = h.gwId === bestGw?.gwId;
 
@@ -155,7 +153,7 @@ export default function FplHistoryPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right font-semibold">
-                      {typeof h.points === "number" ? h.points : <span className="text-xs font-medium text-muted-foreground">Live</span>}
+                      {typeof h.points === "number" ? h.points : <span className="text-xs font-medium text-muted-foreground">{gw?.isCurrent && !gw.isFinished ? "Live" : "—"}</span>}
                     </td>
                     <td className="px-4 py-3 text-right text-muted-foreground">
                       {typeof h.totalPoints === "number" ? h.totalPoints : "—"}

@@ -65,6 +65,9 @@ export type Wallet = {
   currency: string;
   totalDeposited?: number;
   totalWithdrawn?: number;
+  /** Real top-ups and bank withdrawals only; totalDeposited/totalWithdrawn are all money in/out. */
+  lifetimeDeposits?: number;
+  lifetimeWithdrawals?: number;
 };
 
 export type LeaderboardEntry = LeaderboardRow;
@@ -608,7 +611,7 @@ function formatTxDate(iso: string): string {
 }
 
 export async function getWallet(): Promise<Wallet> {
-  const res = await apiFetch<{ wallet?: Wallet; balance?: number; currency?: string; totalDeposited?: number; totalWithdrawn?: number; data?: { wallet?: Wallet; balance?: number; currency?: string; totalDeposited?: number; totalWithdrawn?: number } }>("/v1/wallets", {
+  const res = await apiFetch<{ wallet?: Wallet; balance?: number; currency?: string; totalDeposited?: number; totalWithdrawn?: number; lifetimeDeposits?: number; lifetimeWithdrawals?: number; data?: { wallet?: Wallet; balance?: number; currency?: string; totalDeposited?: number; totalWithdrawn?: number; lifetimeDeposits?: number; lifetimeWithdrawals?: number } }>("/v1/wallets", {
     unwrap: false,
   });
   const d = res?.data ?? res;
@@ -621,6 +624,8 @@ export async function getWallet(): Promise<Wallet> {
     ...base,
     totalDeposited: d?.totalDeposited ?? (d?.wallet as any)?.totalDeposited ?? 0,
     totalWithdrawn: d?.totalWithdrawn ?? (d?.wallet as any)?.totalWithdrawn ?? 0,
+    lifetimeDeposits: d?.lifetimeDeposits,
+    lifetimeWithdrawals: d?.lifetimeWithdrawals,
   };
 }
 

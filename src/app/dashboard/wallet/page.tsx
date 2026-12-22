@@ -38,8 +38,8 @@ export default function WalletPage() {
         const [wallet, history, profile] = await Promise.all([getWallet(), getTransactions(), getProfile()]);
         if (!active) return;
         setBalance(wallet.balance);
-        setTotalDeposited(wallet.totalDeposited ?? 0);
-        setTotalWithdrawn(wallet.totalWithdrawn ?? 0);
+        setTotalDeposited(wallet.lifetimeDeposits ?? 0);
+        setTotalWithdrawn(wallet.lifetimeWithdrawals ?? 0);
         setTransactions(history);
         setUserEmail(profile?.email ?? "");
       } catch (error) {
