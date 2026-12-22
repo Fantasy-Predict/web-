@@ -22,6 +22,7 @@ import {
   getBanks,
   getBankAccount,
   verifyBankAccount,
+  linkBankAccount,
   getProfile,
   sendNotification,
   getPin,
@@ -143,8 +144,6 @@ export default function SettingsPage() {
         const name = result?.accountName ?? result?.account_name;
         if (name) {
           setVerifiedName(name);
-          const bankName = banks.find((b) => b.code === bankCode)?.name ?? "";
-          setLinkedAccount({ bankCode, accountNumber, accountName: name, bankName });
         } else {
           setBankError("Could not verify account — check details and try again");
         }
@@ -226,26 +225,26 @@ export default function SettingsPage() {
     }
   }
 
-  async function verifyBank() {
+  // Checking the name is automatic; this is the step that saves the account.
+  async function linkBank() {
     setBankError(null);
-    setVerifiedName(null);
     setVerifying(true);
     try {
-      const result = await verifyBankAccount({ bankCode, accountNumber });
-      const name = result?.accountName ?? result?.account_name;
-      if (name) {
-        setVerifiedName(name);
-        const bankName = banks.find((b) => b.code === bankCode)?.name ?? "";
-        setLinkedAccount({ bankCode, accountNumber, accountName: name, bankName });
-        toast.success("Bank account linked");
-      } else {
-        setBankError("Could not verify account — check details and try again");
-      }
+      setLinkedAccount(await linkBankAccount({ bankCode, accountNumber }));
+      toast.success("Bank account linked");
     } catch (error) {
-      setBankError(error instanceof Error ? error.message : "Verification failed");
+      setBankError(error instanceof Error ? error.message : "Unable to link the account");
     } finally {
       setVerifying(false);
     }
+  }
+
+  function changeBank() {
+    setLinkedAccount(null);
+    setBankCode("");
+    setAccountNumber("");
+    setVerifiedName(null);
+    setBankError(null);
   }
 
   async function toggleNotifications(checked: boolean) {
@@ -471,6 +470,9 @@ export default function SettingsPage() {
                     {linkedAccount.accountNumber} — {linkedAccount.accountName}
                   </p>
                 </div>
+                <Button variant="outline" className="justify-self-start" onClick={changeBank}>
+                  Change account
+                </Button>
               </div>
             ) : (
               <div className="mt-6 grid max-w-md gap-5">
@@ -510,11 +512,10 @@ export default function SettingsPage() {
                 <div className="flex gap-3">
                   <Button
                     className="justify-self-start"
-                    variant="outline"
-                    onClick={verifyBank}
+                    onClick={linkBank}
                     disabled={!bankCode || accountNumber.length < 10 || verifying || autoVerifying}
                   >
-                    {verifying ? "Verifying…" : autoVerifying ? "Auto-verifying…" : "Verify account"}
+                    {verifying ? "Linking…" : autoVerifying ? "Checking…" : "Link account"}
                   </Button>
                 </div>
               </div>

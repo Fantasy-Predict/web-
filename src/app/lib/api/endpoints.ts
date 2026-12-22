@@ -1127,11 +1127,15 @@ export async function getBanks(): Promise<Bank[]> {
 }
 
 export async function getBankAccount(): Promise<BankAccount | null> {
-  const res = await apiFetch<{ account?: BankAccount; data?: { account?: BankAccount } }>("/v1/banks/account", {
-
+  // The server sends the saved account itself as `data` (null when none is linked).
+  const res = await apiFetch<{ data?: BankAccount | null }>("/v1/banks/account", {
     unwrap: false,
   });
-  return res?.account ?? res?.data?.account ?? null;
+  return res?.data?.accountNumber ? res.data : null;
+}
+
+export async function linkBankAccount(payload: { bankCode: string; accountNumber: string }): Promise<BankAccount> {
+  return apiFetch<BankAccount>("/v1/banks/account", { method: "POST", body: payload });
 }
 
 export async function verifyBankAccount(payload: {
