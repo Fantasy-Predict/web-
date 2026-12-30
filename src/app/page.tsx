@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import PageClient from "./page.client";
 
 export const metadata: Metadata = {
-  title: "Fantasy Predict — Nigeria's #1 Football Prediction & Fantasy League Platform",
+  title: "Fantasy Predict: Football Prediction Website in Nigeria",
   description:
-    "Predict football match scores, join paid prediction pools, earn points and win real money (NGN). Nigeria's leading football prediction platform — now with Fantasy Premier League (FPL). Free to join.",
+    "Predict football scores, join free or paid prediction pools and play Fantasy XI. A fantasy football prediction website made for Nigeria. Free to join.",
   alternates: {
     canonical: "https://www.fantasy-predict.com",
   },
   openGraph: {
-    title: "Fantasy Predict — Nigeria's #1 Football Prediction & Fantasy League Platform",
+    title: "Fantasy Predict: Football Prediction Website in Nigeria",
     description:
       "Predict football match scores, join paid prediction pools and win real money in Nigeria. Now with Fantasy XI — build your squad, earn points, win prizes.",
     url: "https://www.fantasy-predict.com",
