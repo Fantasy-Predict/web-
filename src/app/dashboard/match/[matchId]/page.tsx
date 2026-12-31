@@ -191,7 +191,7 @@ function Meetings({ data }: { data: MatchDetails }) {
     <Section title="Past meetings">
       <ul className="divide-y divide-border text-sm">
         {meetings.slice(0, 6).map((m) => (
-          <li key={m.date} className="grid gap-0.5 py-2">
+          <li key={m.date} className="grid gap-2 py-2.5">
             <span className="text-[11px] text-muted-foreground">
               {new Date(m.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} ·{" "}
               {m.competition}
@@ -359,13 +359,14 @@ export default function MatchPage() {
             ) : (
               <Result data={data} />
             )}
+            {/* Phones: the label on one line, the name under it. Wider screens keep one line. */}
             {data.venue && (
-              <p className="flex items-center justify-center gap-1.5 text-center text-sm">
-                <MapPin className="size-4 shrink-0 text-primary" />
-                <span>
-                  <span className="text-muted-foreground">Stadium:</span>{" "}
-                  <span className="font-semibold">{data.venue}</span>
+              <p className="flex flex-col items-center gap-0.5 text-center text-sm sm:flex-row sm:justify-center sm:gap-1.5">
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <MapPin className="size-4 shrink-0 text-primary" />
+                  Stadium:
                 </span>
+                <span className="font-semibold">{data.venue}</span>
               </p>
             )}
             <WhatPlayersThink data={data} />
