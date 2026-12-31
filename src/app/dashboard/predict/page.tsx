@@ -7,8 +7,10 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { Card } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
-import { Input } from "../../../components/ui/input";
-import { Badge } from "../../../components/ui/badge";
+import { PickCard, type PickState } from "../../../components/app/pick-card";
+import { usePickEditor } from "../../../components/app/use-pick-editor";
+import { PickSummary } from "../../../components/app/pick-summary";
+import { pointsLabel } from "../../lib/points";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { TeamCrest } from "../../../components/app/card";
 import {
@@ -19,16 +21,7 @@ import {
   SelectValue,
 } from "../../../components/ui/select";
 import type { Match } from "../../lib/mock-data";
-import { createPrediction, getMatches, getMatchScores, getPool, getUserCompetitions, type UserCompetition } from "../../lib/api/endpoints";
-import { getOutcomeFromScore } from "../../lib/scoring";
-import { notifyPrediction } from "../../lib/notifications";
-
-type Pick = {
-  home?: string;
-  away?: string;
-  locked?: boolean;
-  prediction?: { outcome: "home" | "draw" | "away"; homeScore: number; awayScore: number };
-};
+import { getMatches, getMatchScores, getPool, getUserCompetitions, type UserCompetition } from "../../lib/api/endpoints";
 
 function formatKickoff(iso: string): string {
   if (!iso) return "";
@@ -39,6 +32,13 @@ function formatKickoff(iso: string): string {
   const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
   return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} · ${time}`;
 }
+
+const timeOf = (iso: string) =>
+  new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const dayOf = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
+type UpcomingMatch = Match & { kickoffAt?: string };
 
 function LoadingSkeleton() {
   return (
@@ -60,21 +60,79 @@ function LoadingSkeleton() {
   );
 }
 
+/** Matches still open in a matchday, earliest first. */
+const upcomingOf = (matches: Match[]): UpcomingMatch[] =>
+  (matches as UpcomingMatch[])
+    .filter((m) => m.status === "upcoming")
+    .sort((a, b) => (a.kickoffAt ?? "").localeCompare(b.kickoffAt ?? ""));
+
+function ResultCard({ match }: { match: Match }) {
+  const backendPoints = match.prediction?.[0]?.point;
+  const scoringResult =
+    backendPoints != null
+      ? ({
+          points: backendPoints,
+          label: pointsLabel(backendPoints),
+          description: "",
+        })
+      : null;
+
+  return (
+    <Card className="gap-0 p-5 shadow-[var(--shadow-card)]">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <p className="truncate text-xs font-semibold tracking-[0.1em] text-muted-foreground uppercase">
+          {match.competitionName ?? match.competition}
+        </p>
+        <span className="num shrink-0 text-xs font-semibold text-muted-foreground">
+          {match.kickoff}
+        </span>
+      </div>
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <TeamCrest short={match.homeShort} crest={match.homeCrest} />
+          <span className="truncate text-sm font-semibold">{match.home}</span>
+        </div>
+        <span className="text-xs font-bold text-muted-foreground">
+          {match.score ? `${match.score.home} - ${match.score.away}` : "v"}
+        </span>
+        <div className="flex min-w-0 items-center justify-end gap-3">
+          <span className="truncate text-sm font-semibold">{match.away}</span>
+          <TeamCrest short={match.awayShort} crest={match.awayCrest} />
+        </div>
+      </div>
+      <div className="mt-3">
+        {scoringResult ? (
+          <p className="text-sm">
+            <span className="font-medium">You earned: </span>
+            <span className="font-bold text-primary">{scoringResult.points} points</span>
+            <span className="text-muted-foreground"> ({scoringResult.label})</span>
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">No prediction submitted</p>
+        )}
+        <Link href={`/dashboard/match/${match.id}`} className="mt-2 inline-block text-xs font-semibold text-primary">
+          Match details
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
 function PredictContent() {
   const searchParams = useSearchParams();
   const poolId = searchParams.get("pool") ?? undefined;
 
   const [compMatches, setCompMatches] = useState<Record<string, Match[]>>({});
   const [loading, setLoading] = useState(true);
-  const [picks, setPicks] = useState<Record<string, Pick>>({});
-  const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
   const [competitions, setCompetitions] = useState<UserCompetition[]>([]);
   const [selectedCompetition, setSelectedCompetition] = useState<string>("");
+  // How many matchdays are on screen; reaching the bottom adds the next one.
+  const [shown, setShown] = useState(1);
+  const moreRef = useRef<HTMLDivElement>(null);
   const [poolInfo, setPoolInfo] = useState<{ name: string; competitionId?: string } | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
 
   const compNameMap = useRef<Map<string, string>>(new Map());
+  const { picks, setPicks, cardProps, dialogs } = usePickEditor(Object.values(compMatches).flat());
 
   useEffect(() => {
     let active = true;
@@ -122,7 +180,7 @@ function PredictContent() {
             ]);
 
             const scoreMap = new Map<string, { home: number; away: number }>();
-            const scorePredictionMap = new Map<string, { outcome: string; point?: number }[]>();
+            const scorePredictionMap = new Map<string, NonNullable<Match["prediction"]>>();
             for (const s of scoreData) {
               if (s.id && s.home && s.away) {
                 if (s.score) scoreMap.set(s.id, s.score);
@@ -136,6 +194,7 @@ function PredictContent() {
                 ...m,
                 competitionName: compNameMap.current.get(m.competition) ?? m.competition,
                 kickoff: formatKickoff(m.kickoff),
+                kickoffAt: m.kickoff,
                 score: scoreMap.get(m.id) ?? m.score,
                 prediction: scorePredictionMap.get(m.id) ?? m.prediction,
                 status: (scoreMap.has(m.id) && m.status !== "live")
@@ -151,6 +210,7 @@ function PredictContent() {
                   prediction: s.prediction,
                   competitionName: c.name,
                   kickoff: formatKickoff(s.kickoff),
+                  kickoffAt: s.kickoff,
                   status: "finished" as const,
                 });
               }
@@ -167,29 +227,13 @@ function PredictContent() {
         }
         setCompMatches(byComp);
 
-        const newPicks: Record<string, Pick> = {};
+        const newPicks: Record<string, PickState> = {};
         for (const entry of perComp) {
           for (const m of entry.matches) {
-            if (m.prediction && m.prediction.length > 0) {
-              const pred = m.prediction[0];
-              const outcomeStr = pred.outcome;
-              if (outcomeStr && outcomeStr.includes("-")) {
-                const parts = outcomeStr.split("-");
-                newPicks[m.id] = {
-                  home: parts[0] ?? "",
-                  away: parts[1] ?? "",
-                  locked: true,
-                  prediction: {
-                    outcome: getOutcomeFromScore(
-                      parseInt(parts[0]) || 0,
-                      parseInt(parts[1]) || 0,
-                    ),
-                    homeScore: parseInt(parts[0]) || 0,
-                    awayScore: parseInt(parts[1]) || 0,
-                  },
-                };
-              }
-            }
+            const pred = m.prediction?.[0];
+            if (!pred?.outcome?.includes("-")) continue;
+            const [home, away] = pred.outcome.split("-");
+            newPicks[m.id] = { home, away, saved: pred.outcome, lockedAt: pred.lockedAt };
           }
         }
         setPicks(newPicks);
@@ -201,7 +245,7 @@ function PredictContent() {
     }
     load();
     return () => { active = false; };
-  }, [competitions, poolId, reloadKey]);
+  }, [competitions, poolId, setPicks]);
 
   const allMatches = selectedCompetition ? (compMatches[selectedCompetition] ?? []) : [];
 
@@ -225,70 +269,40 @@ function PredictContent() {
 
   const currentMatchdayEntry = matchdayEntries[0] ?? null;
   const matchdayLabel = currentMatchdayEntry ? currentMatchdayEntry[0] : null;
-  const upcoming = currentMatchdayEntry
-    ? currentMatchdayEntry[1].filter((m) => m.status === "upcoming")
-    : [];
-  const finished = currentMatchdayEntry
-    ? currentMatchdayEntry[1].filter((m) => m.status === "finished")
-    : [];
+  const upcoming = upcomingOf(currentMatchdayEntry?.[1] ?? []);
+  const visibleMatchdays = matchdayEntries.slice(0, shown);
+  const hasMore = shown < matchdayEntries.length;
 
-  const completed = upcoming.filter((m) => {
-    const pick = picks[m.id];
-    return pick && pick.home && pick.away;
-  }).length;
-  const progress = upcoming.length > 0 ? (completed / upcoming.length) * 100 : 0;
-
-  async function handleSubmit() {
-    setSubmitting(true);
-    const upcomingIds = new Set(upcoming.map((m) => m.id));
-    const filledPicks = Object.entries(picks).filter(
-      ([matchId, pick]) => upcomingIds.has(matchId) && pick.home && pick.away,
+  useEffect(() => {
+    const node = moreRef.current;
+    if (!node || !hasMore) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) setShown((n) => n + 1);
+      },
+      { rootMargin: "0px 0px 150px 0px" },
     );
+    observer.observe(node);
+    return () => observer.disconnect();
+    // Re-observe after each load, so a short matchday that leaves the marker on screen loads the next.
+  }, [hasMore, shown, loading, selectedCompetition]);
 
-    try {
-      await Promise.all(
-        filledPicks.map(([matchId, pick]) => {
-          const match = allMatches.find((m) => m.id === matchId);
-          if (!match || !pick.home || !pick.away) return Promise.resolve();
-          return createPrediction({
-            match: match.id,
-            competition: match.competition,
-            outcome: `${pick.home}-${pick.away}`,
-          });
-        }),
-      );
-      setPicks((prev) => {
-        const next = { ...prev };
-        for (const [matchId] of filledPicks) {
-          if (next[matchId]) {
-            next[matchId] = { ...next[matchId], locked: true };
-          }
-        }
-        return next;
-      });
-      setSubmitted(true);
-      toast.success(`Predictions submitted for Matchday ${matchdayLabel ?? ""}`);
-      notifyPrediction(
-        "Predictions submitted",
-        `You submitted ${filledPicks.length} prediction${filledPicks.length === 1 ? "" : "s"} for Matchday ${matchdayLabel ?? ""}.`,
-      );
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to submit predictions");
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const completed = upcoming.filter((m) => picks[m.id]?.saved).length;
+  const progress = upcoming.length > 0 ? (completed / upcoming.length) * 100 : 0;
 
   return (
     <AppShell
       title={matchdayLabel ? `Matchday ${matchdayLabel}` : "Predictions"}
-      description="Predictions lock at each match kickoff. You can update your predictions anytime before kickoff."
+      description="Your pick saves itself. Change it until kickoff, or lock it to make it final."
     >
       {competitions.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <Select
             value={selectedCompetition}
-            onValueChange={setSelectedCompetition}
+            onValueChange={(value) => {
+              setSelectedCompetition(value);
+              setShown(1);
+            }}
             disabled={Boolean(poolId && poolInfo?.competitionId)}
           >
             <SelectTrigger className="w-[200px]">
@@ -324,7 +338,7 @@ function PredictContent() {
         <div className="flex items-center justify-between text-sm">
           <span className="font-semibold">Progress</span>
           <span className="num text-muted-foreground">
-            {completed} of {upcoming.length} matches
+            {completed} of {upcoming.length} picked
           </span>
         </div>
         <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -333,17 +347,9 @@ function PredictContent() {
             style={{ width: `${progress}%` }}
           />
         </div>
-        {submitted && (
-          <p className="mt-4 rounded-xl bg-success/10 px-4 py-3 text-sm font-medium text-success-foreground">
-            Predictions saved. You can update them until each kickoff.
-          </p>
-        )}
       </Card>
 
       <div className="mt-6 grid gap-5">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-          Upcoming {matchdayLabel ? `— Matchday ${matchdayLabel}` : ""}
-        </h3>
         {loading ? (
           Array.from({ length: 3 }).map((_, index) => (
             <div key={index} className="rounded-2xl border bg-card p-5 shadow-[var(--shadow-card)]">
@@ -356,24 +362,54 @@ function PredictContent() {
               <Skeleton className="mt-5 h-10 w-full" />
             </div>
           ))
-        ) : upcoming.length > 0 ? (
-          upcoming.map((match) => (
-            <PredictionRow
-              key={match.id}
-              match={match}
-              locked={!!picks[match.id]?.locked}
-              pick={picks[match.id] ?? {}}
-              onChange={(next) =>
-                setPicks((prev) => ({
-                  ...prev,
-                  [match.id]: {
-                    ...prev[match.id],
-                    ...next,
-                  },
-                }))
+        ) : visibleMatchdays.length > 0 ? (
+          <>
+            {visibleMatchdays.map(([matchday, matches]) => {
+              const open = upcomingOf(matches);
+              const finished = matches.filter((m) => m.status === "finished");
+              const byDay = new Map<string, UpcomingMatch[]>();
+              for (const m of open) {
+                const day = m.kickoffAt ? dayOf(m.kickoffAt) : "Date to be confirmed";
+                byDay.set(day, [...(byDay.get(day) ?? []), m]);
               }
-            />
-          ))
+              return (
+                <section key={matchday} className="grid gap-3">
+                  <div className="flex items-center justify-between gap-3 border-b border-border pb-2">
+                    <h2 className="text-base font-bold">
+                      {matchday === "unknown" ? "Other fixtures" : `Matchday ${matchday}`}
+                    </h2>
+                    {matchday !== "unknown" && (
+                      <PickSummary matchday={matchday} competition={selectedCompetition} matches={matches} picks={picks} />
+                    )}
+                  </div>
+                  {[...byDay].map(([day, dayMatches]) => (
+                    <div key={day} className="grid gap-3">
+                      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">{day}</h3>
+                      <div className="grid gap-3 lg:grid-cols-2">
+                        {dayMatches.map((match) => (
+                          <PickCard
+                            key={match.id}
+                            {...cardProps(match)}
+                            time={match.kickoffAt ? timeOf(match.kickoffAt) : match.kickoff}
+                            detailsHref={`/dashboard/match/${match.id}`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {finished.length > 0 && (
+                    <div className="grid gap-3">
+                      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Results</h3>
+                      {finished.map((match) => (
+                        <ResultCard key={match.id} match={match} />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+            {hasMore && <div ref={moreRef} className="h-1" />}
+          </>
         ) : (
           <Card className="p-6 text-center shadow-[var(--shadow-card)]">
             <p className="text-sm font-semibold">No upcoming fixtures</p>
@@ -384,157 +420,8 @@ function PredictContent() {
         )}
       </div>
 
-      {finished.length > 0 && (
-        <div className="mt-10 grid gap-5">
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-            Results
-          </h3>
-          {finished.map((match) => {
-            const backendPoints = match.prediction?.[0]?.point;
-            const scoringResult =
-              backendPoints != null
-                ? ({
-                    points: backendPoints,
-                    label: (backendPoints >= 5
-                      ? "Exact"
-                      : backendPoints >= 3
-                        ? "Close"
-                        : backendPoints >= 1
-                          ? "Correct"
-                          : "Wrong") as "Exact" | "Close" | "Correct" | "Wrong",
-                    description: "",
-                  })
-                : null;
-
-            return (
-              <Card key={match.id} className="gap-0 p-5 shadow-[var(--shadow-card)]">
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-                  <p className="truncate text-xs font-semibold tracking-[0.1em] text-muted-foreground uppercase">
-                    {match.competitionName ?? match.competition}
-                  </p>
-                  <span className="num shrink-0 text-xs font-semibold text-muted-foreground">
-                    {match.kickoff}
-                  </span>
-                </div>
-                <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <TeamCrest short={match.homeShort} crest={match.homeCrest} />
-                    <span className="truncate text-sm font-semibold">{match.home}</span>
-                  </div>
-                  <span className="text-xs font-bold text-muted-foreground">
-                    {match.score ? `${match.score.home} - ${match.score.away}` : "v"}
-                  </span>
-                  <div className="flex min-w-0 items-center justify-end gap-3">
-                    <span className="truncate text-sm font-semibold">{match.away}</span>
-                    <TeamCrest short={match.awayShort} crest={match.awayCrest} />
-                  </div>
-                </div>
-                <div className="mt-3">
-                  {scoringResult ? (
-                    <p className="text-sm">
-                      <span className="font-medium">You earned: </span>
-                      <span className="font-bold text-primary">{scoringResult.points} points</span>
-                      <span className="text-muted-foreground"> ({scoringResult.label})</span>
-                    </p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">No prediction submitted</p>
-                  )}
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="mt-8 flex justify-end">
-        <Button
-          onClick={handleSubmit}
-          disabled={submitting || completed === 0}
-          size="lg"
-          className="w-full sm:w-auto"
-        >
-          {submitting ? "Submitting…" : "Submit predictions"}
-        </Button>
-      </div>
+      {dialogs}
     </AppShell>
-  );
-}
-
-function PredictionRow({
-  match,
-  pick,
-  locked,
-  onChange,
-}: {
-  match: Match;
-  pick: Pick;
-  locked: boolean;
-  onChange: (next: Pick) => void;
-}) {
-  return (
-    <Card className="gap-0 p-5 shadow-[var(--shadow-card)]">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-        <p className="truncate text-xs font-semibold tracking-[0.1em] text-muted-foreground uppercase">
-          {match.competitionName ?? match.competition}
-        </p>
-        {locked ? (
-          <Badge variant="secondary" className="shrink-0">
-            Submitted
-          </Badge>
-        ) : null}
-        <span className="num shrink-0 text-xs font-semibold text-muted-foreground">
-          {match.kickoff}
-        </span>
-      </div>
-
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <TeamCrest short={match.homeShort} crest={match.homeCrest} />
-          <span className="truncate text-sm font-semibold">{match.home}</span>
-        </div>
-        <span className="text-xs font-semibold text-muted-foreground">v</span>
-        <div className="flex min-w-0 items-center justify-end gap-3">
-          <span className="truncate text-sm font-semibold">{match.away}</span>
-          <TeamCrest short={match.awayShort} crest={match.awayCrest} />
-        </div>
-      </div>
-
-      <div className="mt-5 flex items-center justify-center gap-3">
-        <div className="flex flex-col items-center gap-1">
-          <Input
-            inputMode="numeric"
-            placeholder="0"
-            aria-label={`${match.home} predicted score`}
-            className="num h-12 w-16 text-center text-lg font-bold"
-            value={pick.home ?? ""}
-            onChange={(e) => {
-              const value = e.target.value.replace(/\D/g, "").slice(0, 2);
-              onChange({ home: value, away: pick.away });
-            }}
-          />
-          <span className="text-[10px] font-semibold text-muted-foreground uppercase">
-            {match.homeShort}
-          </span>
-        </div>
-        <span className="text-lg font-bold text-muted-foreground">-</span>
-        <div className="flex flex-col items-center gap-1">
-          <Input
-            inputMode="numeric"
-            placeholder="0"
-            aria-label={`${match.away} predicted score`}
-            className="num h-12 w-16 text-center text-lg font-bold"
-            value={pick.away ?? ""}
-            onChange={(e) => {
-              const value = e.target.value.replace(/\D/g, "").slice(0, 2);
-              onChange({ home: pick.home, away: value });
-            }}
-          />
-          <span className="text-[10px] font-semibold text-muted-foreground uppercase">
-            {match.awayShort}
-          </span>
-        </div>
-      </div>
-    </Card>
   );
 }
 

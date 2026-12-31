@@ -85,6 +85,12 @@ export function AppShell({
   actions?: ReactNode;
   children: ReactNode;
 }) {
+  // Smaller text across Fan Predictor. Set on <html> so pop-ups and sheets follow it too.
+  useEffect(() => {
+    document.documentElement.classList.add("fp-compact");
+    return () => document.documentElement.classList.remove("fp-compact");
+  }, []);
+
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();

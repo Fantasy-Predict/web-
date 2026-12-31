@@ -352,7 +352,7 @@ export async function getMatches(
         : (typeof m.homeTeam === "object" && m.homeTeam && "score" in m.homeTeam && typeof m.awayTeam === "object" && m.awayTeam && "score" in m.awayTeam)
           ? { home: (m.homeTeam as any).score ?? 0, away: (m.awayTeam as any).score ?? 0 }
           : undefined,
-    prediction: Array.isArray(m.prediction) ? m.prediction.map((p: any) => ({ outcome: p.outcome, point: p.point })) : undefined,
+    prediction: Array.isArray(m.prediction) ? m.prediction.map((p: any) => ({ outcome: p.outcome, point: p.point, lockedAt: p.lockedAt ?? undefined })) : undefined,
   }));
 }
 
@@ -420,7 +420,7 @@ export async function getMatchScores(competition: string, pool?: string): Promis
         : (typeof m.homeTeam === "object" && m.homeTeam && "score" in m.homeTeam && typeof m.awayTeam === "object" && m.awayTeam && "score" in m.awayTeam)
           ? { home: (m.homeTeam as any).score ?? 0, away: (m.awayTeam as any).score ?? 0 }
           : undefined,
-    prediction: Array.isArray((m as any).prediction) ? (m as any).prediction.map((p: any) => ({ outcome: p.outcome, point: p.point })) : undefined,
+    prediction: Array.isArray((m as any).prediction) ? (m as any).prediction.map((p: any) => ({ outcome: p.outcome, point: p.point, lockedAt: p.lockedAt ?? undefined })) : undefined,
   }));
 }
 
@@ -430,6 +430,11 @@ export async function createPrediction(payload: PredictionPayload): Promise<{ su
     body: payload,
 
   });
+}
+
+/** Makes a saved pick final. There is no unlock. */
+export async function lockPrediction(payload: { match: string; outcome: string }): Promise<{ lockedAt: string }> {
+  return apiFetch("/v1/predictions/lock", { method: "POST", body: payload });
 }
 
 export async function getLeaderboard(): Promise<LeaderboardEntry[]> {

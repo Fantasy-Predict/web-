@@ -551,7 +551,13 @@ export default function PoolDetailPage() {
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      <p className={cn("truncate text-sm font-medium", isTop1 && "font-semibold")}>{displayName}</p>
+                      <p className={cn("truncate text-sm font-medium", isTop1 && "font-semibold")}>
+                        {lbEntry ? (
+                          <Link href={`/dashboard/players/${lbEntry.userId}`} className="hover:underline">{displayName}</Link>
+                        ) : (
+                          displayName
+                        )}
+                      </p>
                       {member.status === "pending" && (
                         <p className="truncate text-xs text-amber-600 dark:text-amber-400">Pending approval</p>
                       )}

@@ -14,7 +14,7 @@ export type Match = {
   /** Kicked off but the final score isn't in yet (Fixtures page only). */
   awaitingResult?: boolean;
   score?: { home: number; away: number };
-  prediction?: { outcome: string; point?: number }[];
+  prediction?: { outcome: string; point?: number; lockedAt?: string }[];
 };
 
 export type Pool = {

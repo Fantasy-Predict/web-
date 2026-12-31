@@ -171,10 +171,11 @@ function UserBoard({
         {data.board.map((row) => {
           const me = currentUserId && row.entityId === currentUserId;
           return (
-            <div
+            <Link
               key={row.entityId}
+              href={`/dashboard/players/${row.entityId}`}
               className={cn(
-                "grid grid-cols-[2rem_2.5rem_1fr_3.5rem] items-center gap-3 border-b border-border px-4 py-3 text-sm last:border-0",
+                "grid grid-cols-[2rem_2.5rem_1fr_3.5rem] items-center gap-3 border-b border-border px-4 py-3 text-sm last:border-0 hover:bg-muted/50",
                 me && "bg-primary/5",
               )}
             >
@@ -194,7 +195,7 @@ function UserBoard({
                 </span>
               </div>
               <span className="num justify-self-end font-bold">{row.totalPoints}</span>
-            </div>
+            </Link>
           );
         })}
       </Card>

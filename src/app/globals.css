@@ -262,3 +262,15 @@
 @utility animate-welcome-goal-burst {
   animation: welcome-goal-burst 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* Fan Predictor uses slightly smaller text and spacing. */
+html.fp-compact {
+  font-size: 93.75%;
+}
+
+/* Phones zoom the page when a field's text is under 16px. */
+@media (pointer: coarse) {
+  html.fp-compact :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
