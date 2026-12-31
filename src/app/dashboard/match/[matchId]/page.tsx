@@ -360,8 +360,12 @@ export default function MatchPage() {
               <Result data={data} />
             )}
             {data.venue && (
-              <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-                <MapPin className="size-3.5" /> {data.venue}
+              <p className="flex items-center justify-center gap-1.5 text-center text-sm">
+                <MapPin className="size-4 shrink-0 text-primary" />
+                <span>
+                  <span className="text-muted-foreground">Stadium:</span>{" "}
+                  <span className="font-semibold">{data.venue}</span>
+                </span>
               </p>
             )}
             <WhatPlayersThink data={data} />
