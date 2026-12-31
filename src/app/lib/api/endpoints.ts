@@ -920,7 +920,7 @@ export async function joinPoolByCode(code: string): Promise<{ success?: boolean;
 
 export type PoolMember = {
   _id?: string;
-  user?: { _id?: string; firstName?: string; lastName?: string; email?: string };
+  user?: { _id?: string; firstName?: string; lastName?: string; username?: string };
   userId?: string;
   username?: string;
   firstName?: string;
@@ -951,7 +951,7 @@ export async function getPoolMembers(poolId: string): Promise<PoolMember[]> {
     firstName: m.user?.firstName ?? m.firstName,
     lastName: m.user?.lastName ?? m.lastName,
     username: m.user
-      ? `${m.user.firstName ?? ""} ${m.user.lastName ?? ""}`.trim() || m.username
+      ? `${m.user.firstName ?? ""} ${m.user.lastName ?? ""}`.trim() || m.user.username || m.username
       : m.username,
   }));
 }
