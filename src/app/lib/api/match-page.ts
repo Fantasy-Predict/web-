@@ -70,7 +70,7 @@ export type PlayerProfile = {
     global: { rank: number; total: number } | null;
     nigeria: { rank: number; total: number } | null;
     club: { club: string; rank: number; total: number } | null;
-    pools: { poolId: string; name: string; rank: number; total: number }[];
+    pools: { poolId: string; name: string; rank: number; total: number; points?: number; scored?: boolean }[];
   };
   recent: {
     matchId: string;

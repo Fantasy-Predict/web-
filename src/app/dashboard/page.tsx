@@ -227,13 +227,13 @@ export default function DashboardPage() {
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
         {/* My pools */}
         <section className="grid content-start gap-4">
-          <SectionHeading title="My pools" href="/dashboard/pools" link="All pools" />
+          <SectionHeading title="My open pools" href="/dashboard/pools" link="All pools" />
           {player === undefined ? (
             skeleton
           ) : player === null ? (
             failed
           ) : player.ranks.pools.length === 0 ? (
-            <Note>You are not in a pool yet.</Note>
+            <Note>You are not in an open pool right now.</Note>
           ) : (
             <Card className="gap-0 divide-y divide-border p-0">
               {player.ranks.pools.map((pool) => (
@@ -243,8 +243,17 @@ export default function DashboardPage() {
                   className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-muted/50"
                 >
                   <span className="truncate font-semibold">{pool.name}</span>
-                  <span className="num shrink-0 text-muted-foreground">
-                    #{pool.rank} of {pool.total}
+                  <span className="num shrink-0 text-right text-muted-foreground">
+                    {pool.scored === false ? (
+                      "No points yet"
+                    ) : (
+                      <>
+                        <span className="font-bold text-foreground">
+                          #{pool.rank} of {pool.total}
+                        </span>
+                        {pool.points != null && <span className="block text-xs">{pool.points} points</span>}
+                      </>
+                    )}
                   </span>
                 </Link>
               ))}

@@ -106,7 +106,7 @@ export default function PlayerPage() {
                   {player.ranks.nigeria && <Row label="Nigeria" value={rankText(player.ranks.nigeria)} />}
                   {player.ranks.club && <Row label={`${player.ranks.club.club} fans`} value={rankText(player.ranks.club)} />}
                   {player.ranks.pools.map((p) => (
-                    <Row key={p.poolId} label={p.name} value={rankText(p)} />
+                    <Row key={p.poolId} label={p.name} value={p.scored === false ? "No points yet" : rankText(p)} />
                   ))}
                 </Card>
               </TabsContent>
