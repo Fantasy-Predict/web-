@@ -812,6 +812,7 @@ export function normalizePool(pool: PoolDoc | Pool, opts?: { mine?: boolean }): 
     inviteCode: p.config?.code,
     prizeDistribution: (p as PoolDoc).prizeDistribution,
     settled: (p as PoolDoc).settled,
+    closed: (p as PoolDoc).isActive === false || (p as PoolDoc).settled === true,
     duration: (p as PoolDoc).poolType ?? "season",
     startMatchday: (p as PoolDoc).startMatchday ?? null,
     endMatchday: (p as PoolDoc).endMatchday ?? null,

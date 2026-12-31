@@ -42,6 +42,8 @@ export type Pool = {
   inviteCode?: string;
   prizeDistribution?: { position: number; percentage: number }[];
   settled?: boolean;
+  /** Closed by the creator or an admin, or already paid out. */
+  closed?: boolean;
   /** How long the pool runs. Missing = season (every pick counts all season). */
   duration?: "season" | "weekly" | "fixed";
   startMatchday?: number | null;

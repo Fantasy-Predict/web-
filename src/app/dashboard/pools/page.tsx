@@ -187,7 +187,8 @@ export default function PoolsPage() {
             <p className="text-sm text-muted-foreground">Loading your pools…</p>
           ) : myPools.length ? (
             <div className="grid gap-5 md:grid-cols-2">
-              {myPools.map((pool) => (
+              {/* Open pools first; closed ones stay for their history. */}
+              {[...myPools].sort((a, b) => Number(!!a.closed) - Number(!!b.closed)).map((pool) => (
                 <PoolCard key={pool.id} pool={pool} />
               ))}
             </div>

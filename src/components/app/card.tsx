@@ -189,13 +189,14 @@ export function PoolCard({ pool, onJoin }: { pool: Pool; onJoin?: () => void }) 
   const isFull = hasLimit && pool.players >= pool.maxPlayers;
 
   return (
-    <Card className="gap-0 p-5 shadow-[var(--shadow-card)]">
+    <Card className={`gap-0 p-5 shadow-[var(--shadow-card)] ${pool.closed ? "opacity-70" : ""}`}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-base font-semibold">{pool.name}</h3>
           <p className="mt-1 truncate text-xs text-muted-foreground">{pool.competition}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {pool.closed && <Badge variant="destructive" className="shrink-0">Closed</Badge>}
           {!onJoin && (
             pool.memberStatus === "pending" && !pool.isCreator
               ? (
@@ -264,7 +265,9 @@ export function PoolCard({ pool, onJoin }: { pool: Pool; onJoin?: () => void }) 
 
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <p className="truncate text-xs text-muted-foreground">
-          {pool.memberStatus === "pending" && !onJoin && !pool.isCreator
+          {pool.closed
+            ? "This pool is closed"
+            : pool.memberStatus === "pending" && !onJoin && !pool.isCreator
             ? "Waiting for the creator to approve you"
             : isFull
               ? "Pool is full"
