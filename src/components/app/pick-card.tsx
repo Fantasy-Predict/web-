@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { CircleAlert, CloudUpload, Loader2, Lock, LockOpen } from "lucide-react";
 import { Card } from "../ui/card";
@@ -20,12 +21,27 @@ function formatLockTime(iso: string) {
   return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
+// Phones and tablets get the number pad; with a mouse and keyboard you type the score.
+const TOUCH = "(pointer: coarse)";
+function useTouchScreen() {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia(TOUCH);
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(TOUCH).matches,
+    () => false,
+  );
+}
+
 /** One upcoming match: its pick state, the two teams and the two score boxes. */
 export function PickCard({
   match,
   time,
   pick,
   onScore,
+  onType,
   onLock,
   onRetry,
   detailsHref,
@@ -34,10 +50,12 @@ export function PickCard({
   time: string;
   pick: PickState;
   onScore: (side: "home" | "away") => void;
+  onType: (side: "home" | "away", value: string) => void;
   onLock: () => void;
   onRetry: () => void;
   detailsHref?: string;
 }) {
+  const touch = useTouchScreen();
   const locked = Boolean(pick.lockedAt);
   const complete = Boolean(pick.home && pick.away);
   const saved = complete && pick.saved === `${pick.home}-${pick.away}`;
@@ -100,18 +118,40 @@ export function PickCard({
           );
         })}
         <div className="order-2 flex items-center gap-2">
-          {(["home", "away"] as const).map((side) => (
-            <button
-              key={side}
-              type="button"
-              disabled={locked || pick.saving}
-              onClick={() => onScore(side)}
-              aria-label={`${side === "home" ? match.home : match.away} predicted score`}
-              className="num h-12 w-12 rounded-lg border-2 border-input text-xl font-bold enabled:hover:border-primary disabled:bg-muted/50"
-            >
-              {pick[side] ?? ""}
-            </button>
-          ))}
+          {(["home", "away"] as const).map((side) => {
+            const label = `${side === "home" ? match.home : match.away} predicted score`;
+            const box = "num h-12 w-12 rounded-lg border-2 border-input text-center text-xl font-bold disabled:bg-muted/50";
+            return touch ? (
+              <button
+                key={side}
+                type="button"
+                disabled={locked}
+                onClick={() => onScore(side)}
+                aria-label={label}
+                className={box}
+              >
+                {pick[side] ?? ""}
+              </button>
+            ) : (
+              <input
+                key={side}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                disabled={locked}
+                value={pick[side] ?? ""}
+                aria-label={label}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => {
+                  // One digit: typing over a score replaces it.
+                  const value = e.target.value.replace(/\D/g, "").slice(-1);
+                  onType(side, value);
+                  if (value && side === "home" && !pick.away) (e.target.nextElementSibling as HTMLElement | null)?.focus();
+                }}
+                className={`${box} bg-transparent outline-none enabled:hover:border-primary focus:border-primary`}
+              />
+            );
+          })}
         </div>
       </div>
 
