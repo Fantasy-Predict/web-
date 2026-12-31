@@ -1,7 +1,6 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import Link from "next/link";
 import { CircleAlert, CloudUpload, Loader2, Lock, LockOpen } from "lucide-react";
 import { Card } from "../ui/card";
 import { Button } from "../ui/button";
@@ -44,7 +43,6 @@ export function PickCard({
   onType,
   onLock,
   onRetry,
-  detailsHref,
 }: {
   match: Match;
   time: string;
@@ -53,7 +51,6 @@ export function PickCard({
   onType: (side: "home" | "away", value: string) => void;
   onLock: () => void;
   onRetry: () => void;
-  detailsHref?: string;
 }) {
   const touch = useTouchScreen();
   const locked = Boolean(pick.lockedAt);
@@ -154,12 +151,6 @@ export function PickCard({
           })}
         </div>
       </div>
-
-      {detailsHref && (
-        <Link href={detailsHref} className="mt-3 block text-center text-xs font-semibold text-primary">
-          Match details, form and table
-        </Link>
-      )}
     </Card>
   );
 }

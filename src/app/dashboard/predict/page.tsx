@@ -7,8 +7,8 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { Card } from "../../../components/ui/card";
 import { Button } from "../../../components/ui/button";
-import { PickCard, type PickState } from "../../../components/app/pick-card";
-import { usePickEditor } from "../../../components/app/use-pick-editor";
+import { type PickState } from "../../../components/app/pick-card";
+import { MatchList, type ListedMatch } from "../../../components/app/match-list";
 import { PickSummary } from "../../../components/app/pick-summary";
 import { pointsLabel } from "../../lib/points";
 import { Skeleton } from "../../../components/ui/skeleton";
@@ -33,13 +33,6 @@ function formatKickoff(iso: string): string {
   return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} · ${time}`;
 }
 
-const timeOf = (iso: string) =>
-  new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-const dayOf = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-
-type UpcomingMatch = Match & { kickoffAt?: string };
-
 function LoadingSkeleton() {
   return (
     <AppShell title="Predictions" description="Loading fixtures…">
@@ -61,8 +54,8 @@ function LoadingSkeleton() {
 }
 
 /** Matches still open in a matchday, earliest first. */
-const upcomingOf = (matches: Match[]): UpcomingMatch[] =>
-  (matches as UpcomingMatch[])
+const upcomingOf = (matches: Match[]): ListedMatch[] =>
+  (matches as ListedMatch[])
     .filter((m) => m.status === "upcoming")
     .sort((a, b) => (a.kickoffAt ?? "").localeCompare(b.kickoffAt ?? ""));
 
@@ -132,7 +125,7 @@ function PredictContent() {
   const [poolInfo, setPoolInfo] = useState<{ name: string; competitionId?: string } | null>(null);
 
   const compNameMap = useRef<Map<string, string>>(new Map());
-  const { picks, setPicks, cardProps, dialogs } = usePickEditor(Object.values(compMatches).flat());
+  const [picks, setPicks] = useState<Record<string, PickState>>({});
 
   useEffect(() => {
     let active = true;
@@ -293,7 +286,7 @@ function PredictContent() {
   return (
     <AppShell
       title={matchdayLabel ? `Matchday ${matchdayLabel}` : "Predictions"}
-      description="Your pick saves itself. Change it until kickoff, or lock it to make it final."
+      description="Tap a match to add or change your pick. It stays open until kickoff unless you lock it."
     >
       {competitions.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -367,11 +360,6 @@ function PredictContent() {
             {visibleMatchdays.map(([matchday, matches]) => {
               const open = upcomingOf(matches);
               const finished = matches.filter((m) => m.status === "finished");
-              const byDay = new Map<string, UpcomingMatch[]>();
-              for (const m of open) {
-                const day = m.kickoffAt ? dayOf(m.kickoffAt) : "Date to be confirmed";
-                byDay.set(day, [...(byDay.get(day) ?? []), m]);
-              }
               return (
                 <section key={matchday} className="grid gap-3">
                   <div className="flex items-center justify-between gap-3 border-b border-border pb-2">
@@ -382,21 +370,7 @@ function PredictContent() {
                       <PickSummary matchday={matchday} competition={selectedCompetition} matches={matches} picks={picks} />
                     )}
                   </div>
-                  {[...byDay].map(([day, dayMatches]) => (
-                    <div key={day} className="grid gap-3">
-                      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">{day}</h3>
-                      <div className="grid gap-3 lg:grid-cols-2">
-                        {dayMatches.map((match) => (
-                          <PickCard
-                            key={match.id}
-                            {...cardProps(match)}
-                            time={match.kickoffAt ? timeOf(match.kickoffAt) : match.kickoff}
-                            detailsHref={`/dashboard/match/${match.id}`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                  <MatchList matches={open} picks={picks} />
                   {finished.length > 0 && (
                     <div className="grid gap-3">
                       <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Results</h3>
@@ -419,8 +393,6 @@ function PredictContent() {
           </Card>
         )}
       </div>
-
-      {dialogs}
     </AppShell>
   );
 }

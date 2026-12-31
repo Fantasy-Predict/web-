@@ -6,8 +6,8 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Skeleton } from "../../components/ui/skeleton";
-import { PickCard } from "../../components/app/pick-card";
-import { usePickEditor } from "../../components/app/use-pick-editor";
+import { type PickState } from "../../components/app/pick-card";
+import { MatchList } from "../../components/app/match-list";
 import { formatNaira, type Match } from "../lib/mock-data";
 import {
   getGlobalLeaderboard,
@@ -89,7 +89,7 @@ export default function DashboardPage() {
   const [fixtures, setFixtures] = useState<Loaded<Fixtures>>(undefined);
   const [player, setPlayer] = useState<Loaded<PlayerProfile>>(undefined);
   const [top, setTop] = useState<Loaded<PlatformBoardRow[]>>(undefined);
-  const { picks, setPicks, cardProps, dialogs } = usePickEditor(fixtures?.matches ?? []);
+  const [picks, setPicks] = useState<Record<string, PickState>>({});
 
   useEffect(() => {
     let active = true;
@@ -108,7 +108,7 @@ export default function DashboardPage() {
     when(getGlobalLeaderboard(1, 3), (data) => setTop(data ? data.board.slice(0, 3) : null));
     when(loadFixtures(), (data) => {
       setFixtures(data);
-      const saved: Parameters<typeof setPicks>[0] = {};
+      const saved: Record<string, PickState> = {};
       for (const m of data?.matches ?? []) {
         const pick = m.prediction?.[0];
         if (!pick?.outcome?.includes("-")) continue;
@@ -120,11 +120,11 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [setPicks]);
+  }, []);
 
   const matches = fixtures?.matches ?? [];
   const left = matches.filter((m) => !picks[m.id]?.saved);
-  // Unpicked matches first, so the three cards are the ones that need attention.
+  // Unpicked matches first, so the three rows are the ones that need attention.
   const nextThree = [...matches.filter((m) => !m.prediction?.[0]), ...matches.filter((m) => m.prediction?.[0])]
     .slice(0, 3)
     .sort((a, b) => a.kickoff.localeCompare(b.kickoff));
@@ -179,16 +179,7 @@ export default function DashboardPage() {
                 <Link href="/dashboard/predict">{left.length === 0 ? "View picks" : "Make picks"}</Link>
               </Button>
             </div>
-            <div className="grid gap-3 lg:grid-cols-3">
-              {nextThree.map((match) => (
-                <PickCard
-                  key={match.id}
-                  {...cardProps(match)}
-                  time={kickoffText(match.kickoff)}
-                  detailsHref={`/dashboard/match/${match.id}`}
-                />
-              ))}
-            </div>
+            <MatchList matches={nextThree.map((m) => ({ ...m, kickoffAt: m.kickoff }))} picks={picks} />
           </>
         )}
       </section>
@@ -286,7 +277,6 @@ export default function DashboardPage() {
         </section>
       </div>
 
-      {dialogs}
     </AppShell>
   );
 }
