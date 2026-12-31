@@ -41,6 +41,7 @@ export default function PoolDetailPage() {
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
   const [joined, setJoined] = useState(false);
+  const [inviteCode, setInviteCode] = useState("");
   const [actingMemberId, setActingMemberId] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"members" | "h2h">("members");
@@ -103,10 +104,16 @@ export default function PoolDetailPage() {
     if (!pool) return;
     setJoining(true);
     try {
-      await joinPool({ poolId: pool.id });
+      const code = inviteCode.trim();
+      await joinPool(code ? { poolId: pool.id, code } : { poolId: pool.id });
       setJoined(true);
-      toast.success(`Joined ${pool.name}`);
-      notifyPool("Pool joined", `You joined "${pool.name}". Start making predictions to earn points!`);
+      // A paid private pool waits for the creator to approve the player.
+      if (pool.privacy === "private" && pool.type === "monetized") {
+        toast.success(`Request sent to ${pool.name}. Your entry fee is refunded if the creator declines.`);
+      } else {
+        toast.success(`Joined ${pool.name}`);
+        notifyPool("Pool joined", `You joined "${pool.name}". Start making predictions to earn points!`);
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to join this pool");
     } finally {
@@ -381,9 +388,29 @@ export default function PoolDetailPage() {
               <Link href={`/dashboard/predict?pool=${pool.id}`}>Make predictions</Link>
             </Button>
           ) : (
-            <Button onClick={handleJoin} disabled={joining}>
-              {joining ? "Joining…" : isFree ? "Join Free" : `Join for ${formatNaira(pool.entryFee)}`}
-            </Button>
+            <form
+              className="flex flex-wrap items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleJoin();
+              }}
+            >
+              {isPrivatePool && (
+                <input
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                  placeholder="Invite code"
+                  aria-label="Invite code"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="h-9 w-36 rounded-xl border border-input bg-card px-3 font-mono text-sm uppercase tracking-wider outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              )}
+              <Button type="submit" disabled={joining || (isPrivatePool && !inviteCode.trim())}>
+                {joining ? "Joining…" : isFree ? "Join Free" : `Join for ${formatNaira(pool.entryFee)}`}
+              </Button>
+            </form>
           )}
         </div>
       }
