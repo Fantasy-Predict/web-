@@ -406,7 +406,7 @@ export function AppShell({
           <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
             {[
               { to: "/dashboard", label: "Home", icon: Home09Icon },
-              { to: "/dashboard/fixtures", label: "Scores", icon: FootballIcon },
+              { to: "/dashboard/predict", label: "Predict", icon: FootballIcon },
               { to: "/dashboard/pools", label: "Pools", icon: UserGroupIcon },
               { to: "/dashboard/results", label: "My Results", icon: WhistleIcon },
               { to: "/dashboard/leaderboard", label: "Leaderboard", icon: ListOrderedIcon },
