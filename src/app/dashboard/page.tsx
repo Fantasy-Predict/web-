@@ -7,11 +7,14 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Skeleton } from "../../components/ui/skeleton";
 import { type PickState } from "../../components/app/pick-card";
+import { RankFigure } from "../../components/app/rank-figure";
 import { MatchList } from "../../components/app/match-list";
 import { formatNaira, type Match } from "../lib/mock-data";
 import {
   getGlobalLeaderboard,
   getMatches,
+  getMyRankings,
+  type MyRanking,
   getProfile,
   getUserCompetitions,
   getWallet,
@@ -48,7 +51,7 @@ async function loadFixtures(): Promise<Fixtures> {
   };
 }
 
-/** One of the three headline numbers. Sized so a large balance still fits on a phone. */
+/** A headline number. Sized so a large balance still fits on a phone. */
 function Figure({ label, value, tone, href }: { label: string; value: string; tone?: string; href?: string }) {
   const box = "flex min-w-0 flex-col justify-between gap-2 rounded-2xl border bg-card p-3 shadow-[var(--shadow-card)] sm:p-5";
   const body = (
@@ -88,6 +91,7 @@ export default function DashboardPage() {
   const [balance, setBalance] = useState<Loaded<number>>(undefined);
   const [fixtures, setFixtures] = useState<Loaded<Fixtures>>(undefined);
   const [player, setPlayer] = useState<Loaded<PlayerProfile>>(undefined);
+  const [rankings, setRankings] = useState<Loaded<MyRanking[]>>(undefined);
   const [top, setTop] = useState<Loaded<PlatformBoardRow[]>>(undefined);
   const [picks, setPicks] = useState<Record<string, PickState>>({});
 
@@ -106,6 +110,7 @@ export default function DashboardPage() {
     });
     when(getWallet(), (wallet) => setBalance(wallet ? (wallet.balance ?? 0) : null));
     when(getGlobalLeaderboard(1, 3), (data) => setTop(data ? data.board.slice(0, 3) : null));
+    when(getMyRankings(), setRankings);
     when(loadFixtures(), (data) => {
       setFixtures(data);
       const saved: Record<string, PickState> = {};
@@ -134,18 +139,8 @@ export default function DashboardPage() {
   return (
     <AppShell title={name ? `Welcome back, ${name}` : "Welcome back"} description="Your picks, points and positions.">
       {/* Your numbers */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Figure
-          label="Points"
-          value={player === undefined ? "…" : (player?.stats.points.toLocaleString() ?? "—")}
-          tone="text-primary"
-        />
-        <Figure
-          label="Global rank"
-          value={player === undefined ? "…" : player?.ranks.global ? `#${player.ranks.global.rank}` : "—"}
-          tone="text-gold"
-          href="/dashboard/leaderboard"
-        />
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2 sm:gap-3">
+        <RankFigure rankings={rankings} />
         <Figure
           label="Wallet"
           value={balance === undefined ? "…" : balance === null ? "—" : formatNaira(balance)}

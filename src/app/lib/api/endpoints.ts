@@ -573,6 +573,14 @@ export function getPoolsLeaderboard(page = 1, limit = 20): Promise<PlatformBoard
   return fetchBoard(`/v1/leaderboard/pools?${qs.toString()}`);
 }
 
+export type MyRanking = { competition: string; name: string; rank: number; points: number; total: number };
+
+/** The signed-in player's global rank: overall first, then each competition they've picked in. */
+export async function getMyRankings(): Promise<MyRanking[]> {
+  const data = await apiFetch<{ rankings?: MyRanking[] }>("/v1/leaderboard/mine");
+  return data?.rankings ?? [];
+}
+
 // Standings inside one pool — points from that pool's predictions only.
 export type PoolMemberBoardRow = {
   rank: number;

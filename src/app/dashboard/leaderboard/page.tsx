@@ -8,14 +8,8 @@ import { Card } from "../../../components/ui/card";
 import { Avatar, AvatarFallback } from "../../../components/ui/avatar";
 import { Button } from "../../../components/ui/button";
 import { Skeleton } from "../../../components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../../components/ui/select";
+import { Tabs, TabsContent } from "../../../components/ui/tabs";
+import { BoardTab } from "../../../components/app/board-tab";
 import {
   getGlobalLeaderboard,
   getMyProfile,
@@ -408,36 +402,40 @@ export default function LeaderboardPage() {
       title="Leaderboards"
       description="See who's on top — global, Nigeria, and the hottest pools."
     >
-      <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <TabsList>
-            <TabsTrigger value="global">
-              Global{global.meta.total > 0 ? ` (${global.meta.total})` : ""}
-            </TabsTrigger>
-            <TabsTrigger value="nigeria">
-              Nigeria{nigeria.meta.total > 0 ? ` (${nigeria.meta.total})` : ""}
-            </TabsTrigger>
-            <TabsTrigger value="pools">
-              Pools{pools.meta.total > 0 ? ` (${pools.meta.total})` : ""}
-            </TabsTrigger>
-          </TabsList>
-
-          {tab !== "pools" && competitions.length > 0 && (
-            <Select value={selectedComp || "__all__"} onValueChange={(v) => setSelectedComp(v === "__all__" ? "" : v)}>
-              <SelectTrigger className="w-[220px]">
-                <SelectValue placeholder="All competitions" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all__">All competitions</SelectItem>
-                {competitions.map((c) => (
-                  <SelectItem key={c._id} value={c._id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+      <Tabs value={tab}>
+        <div className="mb-4 flex w-full items-center gap-1 rounded-lg bg-muted p-1 sm:w-fit sm:min-w-96">
+          {(["global", "nigeria"] as const).map((key) => {
+            const total = (key === "global" ? global : nigeria).meta.total;
+            return (
+              <BoardTab
+                key={key}
+                label={`${key === "global" ? "Global" : "Nigeria"}${total > 0 ? ` (${total})` : ""}`}
+                active={tab === key}
+                competitions={competitions}
+                selected={selectedComp}
+                onSelect={(competition) => {
+                  setTab(key);
+                  setSelectedComp(competition);
+                }}
+              />
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setTab("pools")}
+            className={cn(
+              "flex-1 rounded-md px-3 py-1.5 text-sm font-medium",
+              tab === "pools" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
+            )}
+          >
+            Pools{pools.meta.total > 0 ? ` (${pools.meta.total})` : ""}
+          </button>
         </div>
+        {tab !== "pools" && (
+          <p className="mb-3 text-sm font-semibold">
+            {competitions.find((c) => c._id === selectedComp)?.name ?? "Overall"}
+          </p>
+        )}
 
         <TabsContent value="global" className="mt-0">
           <UserBoard data={global} loading={loading} currentUserId={myUserId} pagination={pagination} />

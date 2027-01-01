@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
@@ -10,7 +9,7 @@ import { Button } from "../../../../components/ui/button";
 import { Skeleton } from "../../../../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../../components/ui/tabs";
 import { getPlayerProfile, type PlayerProfile } from "../../../lib/api/match-page";
-import { pointsLabel } from "../../../lib/points";
+import { PickHistory } from "../../../../components/app/pick-history";
 
 function Row({ label, value }: { label: React.ReactNode; value: React.ReactNode }) {
   return (
@@ -79,25 +78,7 @@ export default function PlayerPage() {
               </TabsList>
 
               <TabsContent value="picks">
-                <Card className="gap-0 divide-y divide-border px-4 py-1">
-                  {player.recent.length === 0 && (
-                    <p className="py-4 text-center text-sm text-muted-foreground">No past picks yet.</p>
-                  )}
-                  {player.recent.map((m) => (
-                    <Link key={m.matchId} href={`/dashboard/match/${m.matchId}`} className="grid gap-0.5 py-2.5 text-sm">
-                      <span className="flex justify-between gap-3">
-                        <span className="truncate font-medium">
-                          {m.home} v {m.away}
-                        </span>
-                        <span className="num shrink-0 font-bold">{m.score?.replace("-", " - ") ?? "Not finished"}</span>
-                      </span>
-                      <span className="num text-xs text-muted-foreground">
-                        Picked {m.pick.replace("-", " - ")}
-                        {m.point != null && ` · ${pointsLabel(m.point)}, ${m.point} points`}
-                      </span>
-                    </Link>
-                  ))}
-                </Card>
+                <PickHistory key={userId} userId={userId} />
               </TabsContent>
 
               <TabsContent value="ranks">

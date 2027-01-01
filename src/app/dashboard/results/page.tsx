@@ -4,13 +4,13 @@ import { useEffect, useState, useMemo } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { Card } from "../../../components/ui/card";
-import { Button } from "../../../components/ui/button";
+import { Accordion } from "../../../components/ui/accordion";
+import { WeekResults } from "../../../components/app/week-results";
 import { Skeleton } from "../../../components/ui/skeleton";
-import { MatchCard, StatCard } from "../../../components/app/card";
+import { StatCard } from "../../../components/app/card";
 import type { Match } from "../../lib/mock-data";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../components/ui/select";
 import { getMatchScores, getUserCompetitions, type UserCompetition } from "../../lib/api/endpoints";
-import type { ScoringResult } from "../../lib/scoring";
 
 function formatKickoff(iso: string): string {
   if (!iso) return "";
@@ -20,13 +20,6 @@ function formatKickoff(iso: string): string {
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
   return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} · ${time}`;
-}
-
-function scoringFromPoints(points: number): ScoringResult {
-  if (points === 5) return { points: 5, label: "Exact", description: "Perfect prediction! Exact score matched." };
-  if (points === 3) return { points: 3, label: "Close", description: "Close score: right winner, one team's goals exact and the other one goal off." };
-  if (points >= 1) return { points, label: "Correct", description: "Correct outcome (win/draw/loss)." };
-  return { points: 0, label: "Wrong", description: "Incorrect prediction." };
 }
 
 const PRIORITY_COMPETITIONS = ["Champions League", "Premier League", "La Liga"];
@@ -48,9 +41,8 @@ function prioritizeCompetitions(comps: UserCompetition[]): UserCompetition[] {
 export default function ResultsPage() {
   const [allMatches, setAllMatches] = useState<Match[]>([]);
   const [competitions, setCompetitions] = useState<UserCompetition[]>([]);
-  const [selectedCompetition, setSelectedCompetition] = useState<string>("all");
+  const [selectedCompetition, setSelectedCompetition] = useState<string>("");
   const [loading, setLoading] = useState(true);
-  const [gameWeekIndex, setGameWeekIndex] = useState(0);
 
   const compNameMap = useState(() => new Map<string, string>())[0];
 
@@ -61,7 +53,13 @@ export default function ResultsPage() {
         const comps = await getUserCompetitions().catch(() => []);
         const prioritized = prioritizeCompetitions(comps ?? []);
         prioritized.forEach((c) => compNameMap.set(c._id, c.name));
-        if (active) setCompetitions(prioritized);
+        if (active) {
+          setCompetitions(prioritized);
+          // One competition at a time, so its matchday numbers don't mix with another's.
+          setSelectedCompetition(
+            (prioritized.find((c) => c.code === "PL" || c.name === "Premier League") ?? prioritized[0])?._id ?? "",
+          );
+        }
 
         const allScoresData = await Promise.all(
           prioritized.map(async (c) => {
@@ -78,6 +76,7 @@ export default function ResultsPage() {
             ...m,
             competitionName: compNameMap.get(m.competition) ?? m.competition,
             kickoff: formatKickoff(m.kickoff),
+            kickoffAt: m.kickoff,
           }));
 
         setAllMatches(allS);
@@ -91,67 +90,41 @@ export default function ResultsPage() {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => { setGameWeekIndex(0); }, [selectedCompetition]);
-
   const matchesWithPredictions = useMemo(
     () => allMatches.filter((m) => m.prediction && m.prediction.length > 0 && m.prediction[0].outcome),
     [allMatches],
   );
 
   const filteredMatches = useMemo(
-    () => selectedCompetition === "all"
-      ? matchesWithPredictions
-      : matchesWithPredictions.filter((m) => m.competition === selectedCompetition),
+    () => matchesWithPredictions.filter((m) => m.competition === selectedCompetition),
     [matchesWithPredictions, selectedCompetition],
   );
 
+  // Newest matchday first, judged by when its matches were played.
   const gameWeeks = useMemo(() => {
-    const dayMap = new Map<string, Match[]>();
+    const weeks = new Map<string, (Match & { kickoffAt?: string })[]>();
     for (const m of filteredMatches) {
       const key = m.matchday ?? "unknown";
-      if (!dayMap.has(key)) dayMap.set(key, []);
-      dayMap.get(key)!.push(m);
+      weeks.set(key, [...(weeks.get(key) ?? []), m]);
     }
-    const sorted = [...dayMap.entries()].sort(([a], [b]) => {
-      const na = parseInt(a) || 0;
-      const nb = parseInt(b) || 0;
-      return na - nb;
-    });
-    return sorted;
+    for (const matches of weeks.values()) matches.sort((a, b) => (a.kickoffAt ?? "").localeCompare(b.kickoffAt ?? ""));
+    const latest = (matches: { kickoffAt?: string }[]) => matches[matches.length - 1]?.kickoffAt ?? "";
+    return [...weeks.entries()].sort(([, a], [, b]) => latest(b).localeCompare(latest(a)));
   }, [filteredMatches]);
 
-  const currentGW = gameWeeks[gameWeekIndex];
-  const currentGWLabel = currentGW ? currentGW[0] : null;
-  const currentMatches = currentGW ? currentGW[1] : [];
-
-  let totalPoints = 0;
-  for (const m of filteredMatches) {
-    totalPoints += m.prediction?.[0]?.point ?? 0;
-  }
-
-  const gwPoints = currentMatches.reduce((sum, match) => sum + (match.prediction?.[0]?.point ?? 0), 0);
-
-  const finishedCount = currentMatches.filter((m) => m.status === "finished").length;
-  const upcomingCount = currentMatches.filter((m) => m.status === "upcoming").length;
+  const totalPoints = filteredMatches.reduce((sum, m) => sum + (m.prediction?.[0]?.point ?? 0), 0);
+  const competitionName = competitions.find((c) => c._id === selectedCompetition)?.name ?? "";
 
   return (
-    <AppShell
-      title={currentGWLabel ? `Matchday ${currentGWLabel}` : "My Results"}
-      description={
-        selectedCompetition === "all"
-          ? "Your personal results across all leagues. Navigate matchdays to review your predictions and points."
-          : `${competitions.find((c) => c._id === selectedCompetition)?.name ?? "Competition"} results. Navigate matchdays to review your predictions and points.`
-      }
-    >
+    <AppShell title="My Results" description="Your picks and points, week by week. Tap a matchday to open it.">
       {/* Competition filter */}
       {competitions.length > 1 && (
         <div className="mb-4 flex items-center gap-3">
           <Select value={selectedCompetition} onValueChange={setSelectedCompetition}>
             <SelectTrigger className="w-[200px]">
-              <SelectValue placeholder="All competitions" />
+              <SelectValue placeholder="Competition" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All competitions</SelectItem>
               {competitions.map((c) => (
                 <SelectItem key={c._id} value={c._id}>
                   {c.name}
@@ -173,11 +146,11 @@ export default function ResultsPage() {
           ))
         ) : (
           <>
-            <StatCard label="Total points" value={String(totalPoints)} accent="primary" hint={selectedCompetition === "all" ? "All leagues" : (competitions.find(c => c._id === selectedCompetition)?.name ?? "")} />
+            <StatCard label="Total points" value={String(totalPoints)} accent="primary" hint={competitionName} />
             <StatCard
               label="Predictions made"
               value={String(filteredMatches.length)}
-              hint={selectedCompetition === "all" ? "Across all leagues" : "This competition"}
+              hint="This competition"
             />
             <StatCard
               label="Game weeks played"
@@ -189,107 +162,25 @@ export default function ResultsPage() {
         )}
       </div>
 
-      {/* Game week navigation */}
-      {gameWeeks.length > 1 && (
-        <div className="mb-5 flex items-center justify-between">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={gameWeekIndex === 0}
-            onClick={() => setGameWeekIndex((i) => i - 1)}
-          >
-            ← Previous
-          </Button>
-          <span className="num text-sm font-semibold text-muted-foreground">
-            {gameWeekIndex + 1} / {gameWeeks.length}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={gameWeekIndex >= gameWeeks.length - 1}
-            onClick={() => setGameWeekIndex((i) => i + 1)}
-          >
-            Next →
-          </Button>
+      {/* One folded row per matchday */}
+      {loading ? (
+        <div className="grid gap-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-14 w-full rounded-2xl" />
+          ))}
         </div>
-      )}
-
-      {/* Game week points header */}
-      {!loading && currentGWLabel && (
-        <Card className="mb-6 gap-0 p-5 shadow-[var(--shadow-card)]">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold">Matchday {currentGWLabel}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {finishedCount} finished · {upcomingCount} upcoming · {currentMatches.length} total predictions
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="num font-display text-2xl font-bold text-primary">{gwPoints}</p>
-              <p className="text-xs text-muted-foreground">points this week</p>
-            </div>
-          </div>
+      ) : gameWeeks.length > 0 ? (
+        <Accordion key={selectedCompetition} type="multiple" defaultValue={[gameWeeks[0][0]]} className="grid gap-3">
+          {gameWeeks.map(([matchday, matches]) => (
+            <WeekResults key={matchday} matchday={matchday} matches={matches} />
+          ))}
+        </Accordion>
+      ) : (
+        <Card className="p-6 text-center shadow-[var(--shadow-card)]">
+          <p className="text-sm font-semibold">No predictions yet</p>
+          <p className="mt-1 text-xs text-muted-foreground">Start predicting to see your results here.</p>
         </Card>
       )}
-
-      {/* Matches with predictions */}
-      <div className="grid gap-5">
-        {loading ? (
-          Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="rounded-2xl border bg-card p-5 shadow-[var(--shadow-card)]">
-              <Skeleton className="h-3 w-36" />
-              <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-                <Skeleton className="h-5 w-32" />
-                <Skeleton className="h-5 w-5 rounded-full" />
-                <Skeleton className="h-5 w-32 justify-self-end" />
-              </div>
-            </div>
-          ))
-        ) : currentMatches.length > 0 ? (
-          currentMatches.map((match) => {
-            const outcomeStr = match.prediction?.[0]?.outcome;
-            const backendPoints = match.prediction?.[0]?.point;
-            const scoringResult = backendPoints != null ? scoringFromPoints(backendPoints) : null;
-
-            return (
-              <MatchCard
-                key={match.id}
-                match={match}
-                scoringResult={scoringResult}
-                footer={
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground">Your pick:</span>
-                      <span className="num text-sm font-bold text-primary">{outcomeStr ?? "—"}</span>
-                    </div>
-                    {match.score && (
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-muted-foreground">Actual:</span>
-                        <span className="num text-sm font-bold">
-                          {match.score.home} - {match.score.away}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                }
-              />
-            );
-          })
-        ) : (
-          <Card className="p-6 text-center shadow-[var(--shadow-card)]">
-            <p className="text-sm font-semibold">
-              {filteredMatches.length === 0
-                ? "No predictions yet"
-                : "No predictions in this game week"}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {filteredMatches.length === 0
-                ? "Start predicting to see your results here."
-                : "Try another game week or make predictions for upcoming matches."}
-            </p>
-          </Card>
-        )}
-      </div>
     </AppShell>
   );
 }

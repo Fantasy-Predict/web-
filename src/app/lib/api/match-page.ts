@@ -92,5 +92,11 @@ export const getMatchPoolPicks = (matchId: string) =>
 export const getPlayerProfile = (userId: string) =>
   apiFetch<PlayerProfile>(`/v1/leaderboard/player/${encodeURIComponent(userId)}`);
 
+/** Ten of a player's picks a page, newest match first. */
+export const getPlayerPicks = (userId: string, page: number) =>
+  apiFetch<{ picks: PlayerProfile["recent"]; hasMore: boolean }>(
+    `/v1/leaderboard/player/${encodeURIComponent(userId)}/picks?page=${page}`,
+  );
+
 export const emailPicks = (payload: { matchday: string; competition: string }) =>
   apiFetch("/v1/predictions/send-mail", { method: "POST", body: payload });
